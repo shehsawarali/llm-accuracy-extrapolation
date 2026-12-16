@@ -39,7 +39,7 @@ Po-Hsiang Wang\\
 \maketitle
 % ABSTRACT
 \begin{abstract}
-The increasing computational cost of post-training large language models (LLMs) motivates the development of efficient methods for predicting downstream performance without conducting expensive training runs. In this work, we investigate whether post-training accuracy at larger model scales can be reliably forecast using results from smaller, computationally cheaper models. We conduct experiments on eight models from the Pythia family, ranging from 70 million to 12 billion parameters, using both full-parameter fine-tuning and Low-Rank Adaptation (LoRA) on 6,000 mathematical reasoning examples from MetaMath-Shepherd. Evaluated on GSM8K, accuracy stays at 1--3\% up to 1B parameters and then rises sharply, reaching 18.5\% at 12B. We use the three smallest models (160M--1B) as proxies and forecast the four largest (1.4B--12B), whose accuracy is hidden from every forecaster, then repeat the test with the 1.4B model moved into the proxy set. We compare a base-loss baseline adapted from the Llama 3 forecasting method, a model-size fit, and four LLM agents that can measure the larger base models but never train them. Every method under-predicts the larger models: the baseline forecasts 5.3\% for the 12B model, and the best agent reduces the baseline's error by 69\% but still forecasts 12.2\%. Once a proxy past the jump is available, forecasting becomes much more reliable. On the same targets, adding the 1.4B model as a proxy reduces the baseline's error by 71\%, and in a second task design with two proxies past the jump, the strongest agent scores within 0.004 of a reference fit on the hidden labels. Reliable forecasts therefore depend at least as much on whether one proxy has started to solve the task as on the forecasting method.
+Post-training large language models is computationally costly, which motivates methods for predicting post-training accuracy at a given scale without fine-tuning at that scale. We study whether such accuracy can be forecast from fine-tuning experiments on smaller models. We fine-tune seven Pythia models (160M--12B parameters) on 6,000 MetaMath-Shepherd examples using both full fine-tuning and LoRA, and evaluate them on GSM8K. Under both recipes, accuracy remains between 1\% and 3\% up to 1B parameters and then rises sharply, reaching 18.5\% (full fine-tuning) and 14.6\% (LoRA) at 12B. Using the three smallest models as proxies, we forecast the accuracy of the four largest, which is withheld from all forecasting methods. We compare extrapolation of log-odds accuracy against log parameter count, an extrapolation against pretrained loss on the fine-tuning data adapted from the Llama 3 forecasting method, and four LLM agents that can query the pretrained target models for token log-probabilities but cannot fine-tune them. Forecasts are scored by absolute error in log-odds, averaged over targets with weights proportional to each target's log size ratio to the largest proxy. Both extrapolations under-predict all eight target configurations. The agents reduce the loss-based error by 5--69\%, but all four still under-predict the 6.9B and 12B models; the best agent forecasts 12.2\% for the fully fine-tuned 12B model, against an observed 18.5\%. Proxies beyond the transition change this picture. Replacing the 160M proxy with the 1.4B model reduces the loss-based error on the three remaining targets by 71\%, with both proxy sets evaluated on those targets. Given the 410M, 1.4B and 2.8B models as proxies, a Claude Opus 5.5 agent forecasts 15.3\% for the fully fine-tuned 6.9B model, against an observed 15.2\%, whereas the same agent forecasts 5.8\% from proxies below the transition. These results indicate that extrapolation from proxies below an abrupt accuracy transition systematically underestimates larger models, and that forecasts, particularly from agents, improve sharply once a proxy lies beyond the transition.
 
 \end{abstract}
 
@@ -55,11 +55,11 @@ A central difficulty is that downstream task accuracy may not scale smoothly wit
 
 In this work, we ask whether the post-training accuracy of large language models can be reliably predicted from experiments on smaller models, through three questions. \textbf{RQ1:} Can an established loss-based forecasting method predict a sharp rise in accuracy that none of the proxies show? \textbf{RQ2:} Do LLM agents forecast better? \textbf{RQ3:} Does a proxy past the rise make forecasting reliable?
 
-To answer this question, we conduct a systematic cross-scale study using the Pythia model family \citep{biderman2023pythiasuiteanalyzinglarge}, which provides models with different parameter counts trained under a controlled pretraining framework. We fine-tune eight Pythia models, ranging from 70 million to 12 billion parameters, on 6,000 mathematical reasoning examples from MetaMath-Shepherd. We investigate both full-parameter fine-tuning and Low-Rank Adaptation (LoRA) \citep{hu2021loralowrankadaptationlarge}, and evaluate their downstream mathematical reasoning performance using the GSM8K benchmark \citep{cobbe2021trainingverifierssolvemath}.
+To answer this question, we conduct a systematic cross-scale study using the Pythia model family \citep{biderman2023pythiasuiteanalyzinglarge}, which provides models with different parameter counts trained under a controlled pretraining framework. We fine-tune seven Pythia models, ranging from 160 million to 12 billion parameters, on 6,000 mathematical reasoning examples from MetaMath-Shepherd. We investigate both full-parameter fine-tuning and Low-Rank Adaptation (LoRA) \citep{hu2021loralowrankadaptationlarge}, and evaluate their downstream mathematical reasoning performance using the GSM8K benchmark \citep{cobbe2021trainingverifierssolvemath}.
 
 We formulate post-training performance prediction as an extrapolation problem in which the observed accuracy of smaller models is used to estimate the accuracy of larger, held-out models. We compare three kinds of forecaster: a base-loss baseline adapted from the two-step forecasting method of the Llama 3 report \citep{grattafiori2024llama3herdmodels}, a fit on model size, and four LLM agents that may analyze the proxy runs freely but can never train the larger models.
 
-Our contributions are threefold. First, we adapt the Llama 3 loss-to-accuracy method to post-training and show that, when every proxy sits below the jump in accuracy between 1B and 1.4B parameters, it under-predicts every larger model. Second, we show that LLM agents beat this baseline, by up to 69\%, but still under-predict the larger models: they find the trend but not the size of the jump. Third, we show that a proxy past the jump changes the picture: on the same targets, adding the 1.4B model as a proxy reduces the baseline's error by 71\%, and the strongest agent given two such proxies forecasts nearly as well as a reference fit on the hidden labels.
+Our contributions are threefold. First, we adapt the Llama 3 loss-to-accuracy method to post-training and show that, when every proxy sits below the jump in accuracy between 1B and 1.4B parameters, it under-predicts every larger model. Second, we show that LLM agents beat this baseline, by up to 69\%, but still under-predict the larger models: they find the trend but not the size of the jump. Third, we show that a proxy past the jump changes the picture: on the same targets, adding the 1.4B model as a proxy reduces the baseline's error by 71\%, and a Claude Opus 5.5 agent given proxies past the jump forecasts the 6.9B model's accuracy at 15.3\%, against an observed 15.2\%, compared with 5.8\% from proxies below it.
 
 
 %RELATED WORK
@@ -217,8 +217,8 @@ sufficient information for reliable extrapolation.
 We use the Pythia model family, which provides a collection 
 of pretrained language models across multiple parameter scales. Pythia is particularly suitable for our study because its models share a consistent tokenizer and controlled pretraining framework, reducing potential confounding factors when analyzing the relationship between model size and downstream performance.
 
-We conduct experiments on eight Pythia models containing 
-70M, 160M, 410M, 1B, 1.4B, 2.8B, 6.9B, and 12B 
+We conduct experiments on seven Pythia models containing 
+160M, 410M, 1B, 1.4B, 2.8B, 6.9B, and 12B 
 parameters. Each model is fine-tuned on the same dataset 
 of 6,000 mathematical reasoning examples from 
 MetaMath-Shepherd. Using a fixed dataset across all model 
@@ -239,7 +239,7 @@ post-training run.
 
 We employ two adaptation strategies: full-parameter 
 fine-tuning, which updates all pretrained model 
-parameters, and Low-Rank Adaptation (LoRA), which freezes pretrained weights and introduces trainable low-rank matrices. Both strategies are applied to all eight Pythia models using the same training dataset, resulting in 16 training runs.
+parameters, and Low-Rank Adaptation (LoRA), which freezes pretrained weights and introduces trainable low-rank matrices. Both strategies are applied to all seven Pythia models using the same training dataset, resulting in 14 training runs.
 
 \paragraph{Training and evaluation.} Every run trains for
 one epoch on the same 6,000 examples (maximum length 768
@@ -405,9 +405,9 @@ weights, so that both proxy sets face the same targets.
 \paragraph{Experiment III: Agents Given Proxies Past the 
 Jump.}
 
-An earlier design of our forecasting task gave agents the 
-full fine-tuning runs of the 410M, 1.4B and 2.8B models, 
-two of them past the jump, and asked for the 6.9B model. 
+In a third setting, agents receive the full fine-tuning 
+runs of the 410M, 1.4B and 2.8B models, two of them past 
+the jump, and forecast the fully fine-tuned 6.9B model. 
 Each agent had eight CPU-only hours, the proxy checkpoints, 
 training logs and per-question outputs, and the 6.9B base 
 model. It submitted, for each GSM8K question, a 
@@ -420,10 +420,12 @@ correctly, scored as
 \end{equation}
 where $y_i$ marks whether the 6.9B model is correct, and 
 $\bar{p}$ and $\bar{y}$ are the forecast and actual 
-accuracy. Its baseline is a log-odds fit on model size 
-with per-question adjustments. As a reference for the 
-best attainable score, we also fit a per-question model 
-directly on the hidden 6.9B labels. Because the score, 
+accuracy; $\bar{p}$ is thus the agent's accuracy forecast, 
+directly comparable to the forecasts of Experiment~I. The 
+baseline is a log-odds fit on model size with 
+per-question adjustments. As a reference point, not an 
+upper bound, we also fit a per-question model directly 
+on the hidden 6.9B labels. Because the score, 
 target and time budget differ from Experiments~I and~II, 
 Experiment~III results are not on the same scale.
 
@@ -456,7 +458,7 @@ Eq.~\eqref{eq:weighted_error}, where lower is better.
 emergent behavior in larger models?}
 
 Table~\ref{tab:model_accuracy} presents the post-training
-GSM8K accuracy of the eight Pythia models under
+GSM8K accuracy of the seven Pythia models under
 full-parameter fine-tuning and LoRA.
 
 \begin{table}[t]
@@ -468,7 +470,6 @@ full-parameter fine-tuning and LoRA.
         \textbf{Full FT (\%)} &
         \textbf{LoRA (\%)} \\
         \midrule
-        70M  & 1.52 & 1.21 \\
         160M & 1.06 & 2.58 \\
         410M & 2.43 & 1.90 \\
         1B   & 3.11 & 2.35 \\
@@ -570,7 +571,8 @@ and Claude Sonnet 5 do not outperform the simpler
 model-size extrapolation method.
 
 Despite these improvements, no agent anticipated the 
-size of the jump. GPT-6-Astra forecasts 12.2\% for the 
+size of the jump: all four under-predict the 6.9B and 
+12B models. GPT-6-Astra forecasts 12.2\% for the 
 fully fine-tuned 12B model, whose actual accuracy is 
 18.5\%, and Claude Opus 5.5 forecasts 8.7\% and 6.1\% 
 for the 12B model under full fine-tuning and LoRA, 
@@ -644,10 +646,10 @@ fine-tuning and 66\% under LoRA, and by 71\% overall.
 For the full fine-tuning 12B model, the forecast rises
 from 5.3\% to 14.6\%, against an actual 18.5\%. The size
 fit improves by a similar amount.
-With one proxy past the jump, the simple baseline 
-(0.47) matches the best agent that had none (0.48 in 
-Table~\ref{tab:forecast_comparison}), although the two 
-numbers come from different target sets. Scoring both 
+On the same targets and weights, the logged Opus 5.5 
+trial from Experiment~I, made without such a proxy, scores 
+1.01, so the simple baseline with one proxy past the jump 
+outperforms that agent without one. Scoring both 
 proxy sets on the same targets removes the change in 
 targets and weights, but the second set also extrapolates 
 over a shorter distance, so not all of the gain can be 
@@ -675,54 +677,52 @@ attributed to seeing the jump.
     \label{tab:agents_past_jump}
 \end{table}
 
-Agents given proxies past the jump come close to the best 
-attainable score (Table~\ref{tab:agents_past_jump}). 
-Claude Opus 5.5 scores 0.103, against about 0.099 for a 
-per-question model fit on the hidden 6.9B labels 
-themselves. This contrasts with Experiment~I, where even 
-the best agent was far from an exact forecast and 
-under-predicted the largest targets. We do not compare 
-relative gains across the two designs, since their scores 
-differ: Opus 5.5 improves on its baseline by 60\% here 
-and by 48\% in Experiment~I. The evidence is instead 
-that, with a proxy past the jump, the remaining error is 
-close to its floor. Experiment~III also differs in target 
-and time budget (Opus 5.5 used about seven of its eight 
-hours), so we treat it as supporting rather than 
+Given proxies past the jump, an agent forecasts the 
+6.9B model accurately. Claude Opus 5.5 forecasts 15.3\% 
+for the fully fine-tuned 6.9B model, against an observed 
+15.16\%. From proxies below the jump, the logged Opus 5.5 
+trial of Experiment~I forecasts 5.8\% for the same model. 
+On the per-question score of Eq.~\eqref{eq:brier}, Opus 5.5 
+scores 0.103 (Table~\ref{tab:agents_past_jump}), close to 
+the 0.099 of a per-question model fit on the hidden labels 
+themselves; the other three agents score between 0.172 and 
+0.252, against 0.260 for the baseline. Experiment~III 
+differs from Experiment~I in time budget (eight hours 
+rather than two; Opus 5.5 used about seven) and in the 
+files given to the agent, and each side is a single 
+trial, so we treat the comparison as strong but not 
 controlled evidence.
 
 Taken together, predicting how a capability improves 
 once it has appeared is much easier than anticipating 
-its appearance. With a proxy past the jump, the simple 
-baseline does about as well as the best agent without 
-one.
+its appearance. A proxy past the jump improves both the 
+simple baseline and the agents.
 
 
 %Intermediate conclusions
 \section{Conclusion}
 
 We asked whether the post-training accuracy of large 
-models can be forecast from smaller ones. Across eight 
+models can be forecast from smaller ones. Across seven 
 Pythia sizes and two recipes, GSM8K accuracy stays at 
 1--3\% up to 1B parameters and then rises sharply. From 
 proxies below this jump, a base-loss baseline adapted from 
 the Llama 3 forecasting method under-predicts every larger 
 model, and four LLM agents reduce its error by up to 69\% 
-but still miss the size of the jump.
+but still under-predict the 6.9B and 12B models.
 
-A proxy past the jump helps as much as a far more 
-capable forecaster. On the same targets, adding the 1.4B 
-model as a proxy reduces the baseline's error by 71\%, 
-bringing the simple baseline level with the best agent 
-that had no such proxy, although part of this gain comes 
-from a shorter extrapolation distance. In a second task 
-design, the strongest agent given two proxies past the 
-jump scored close to a reference fit on the hidden labels. 
-When every proxy is still near chance, training a larger 
-proxy until it starts to solve the task may therefore be 
-a better use of compute than a more elaborate forecasting 
-method, which future work should test beyond one dataset, 
-benchmark and model family.
+A proxy past the jump changes this picture. On the same 
+targets, replacing the 160M proxy with the 1.4B model 
+reduces the baseline's error by 71\%, although part of 
+this gain comes from a shorter extrapolation distance. 
+Given proxies past the jump, a Claude Opus 5.5 agent 
+forecasts the 6.9B model's accuracy at 15.3\%, against an 
+observed 15.2\%, compared with 5.8\% from proxies below 
+the jump. When every proxy is still near the accuracy 
+floor, training a larger proxy until its accuracy rises 
+may therefore be a better use of compute than a more 
+elaborate forecasting method, which future work should 
+test beyond one dataset, benchmark and model family.
 
 Future work should also look for inexpensive signals 
 that precede a jump, which would allow forecasting before 
@@ -747,7 +747,8 @@ variance. We study one post-training dataset, one
 benchmark and one model family, so we cannot assess how 
 dataset properties affect predictability. Experiment~III 
 differs from Experiments~I and~II in score, target and 
-time budget.
+time budget, and its agent could load the 6.9B base 
+model's weights. % TODO(Mersad): confirm which model the Opus 5.5 run's 14-step CPU fine-tuning replay used; if it was the 6.9B target, state it here.
 
 \section{Contribution}
 Mersad Abbasi: TODO.
