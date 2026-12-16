@@ -1,0 +1,1001 @@
+% CVPR 2025 Paper Template; see https://github.com/cvpr-org/author-kit
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+%%%%%%%%% PAPER TYPE  - PLEASE UPDATE FOR FINAL VERSION
+\usepackage[pagenumbers]{cvpr} % To force page numbers, e.g. for an arXiv version
+
+% Import additional packages in the preamble file, before hyperref
+\input{preamble}
+
+% It is strongly recommended to use hyperref, especially for the review version.
+% hyperref with option pagebackref eases the reviewers' job.
+% Please disable hyperref *only* if you encounter grave issues,
+% e.g. with the file validation for the camera-ready version.
+%
+% If you comment hyperref and then uncomment it, you should delete *.aux before re-running LaTeX.
+% (Or just hit 'q' on the first LaTeX run, let it finish, and you should be clear).
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\confName{COMPSCI68@UMass}
+\def\confYear{2024}
+
+%%%%%%%%% TITLE - PLEASE UPDATE
+\title{Predicting Post Training Performance Across Model Scales}
+
+%%%%%%%%% AUTHORS - PLEASE UPDATE
+\author{Mersad Abbasi\\
+{\tt\small mabbasi@umass.edu}
+\and
+Shehsawar Ali\\
+{\tt\small shehsawarali@umass.edu}
+\and
+Po-Hsiang Wang\\
+{\tt\small pohsiangwang@umass.edu}
+}
+
+\begin{document}
+\maketitle
+% ABSTRACT
+\begin{abstract}
+The increasing computational cost of post-training large language models (LLMs) motivates the development of efficient methods for predicting downstream performance without conducting expensive training runs. In this work, we investigate whether post-training accuracy at larger model scales can be reliably forecast using results from smaller, computationally cheaper models. We conduct experiments on eight models from the Pythia family, ranging from 70 million to 12 billion parameters, using both full-parameter fine-tuning and Low-Rank Adaptation (LoRA) on 6,000 mathematical reasoning examples from MetaMath-Shepherd. We evaluate model performance on GSM8K and compare three forecasting approaches: model-size-based extrapolation, loss-based extrapolation, and an LLM-based forecasting agent. Our results demonstrate that extrapolating from models with limited task-solving capabilities systematically underestimates the performance of larger models. Furthermore, forecasting methods that perform well at smaller scales do not necessarily generalize to larger scales. Incorporating a more capable proxy model reduces prediction error by approximately 70\%, highlighting the importance of proxy model selection. We suggest that reliable post-training performance forecasting depends not only on the forecasting methodology but also on whether the proxy models exhibit sufficient task-specific capabilities to capture performance trends across scales.
+
+\end{abstract}
+
+%INTRO
+\section{Introduction}
+Post-training has become an essential component in the development of large language models (LLMs), enabling pretrained models to acquire task-specific capabilities, follow instructions, and improve their reasoning abilities. Techniques such as supervised fine-tuning (SFT) and parameter-efficient fine-tuning allow pretrained models to adapt to downstream tasks using relatively small amounts of additional training data. However, as model sizes increase, conducting post-training experiments becomes increasingly computationally expensive. Evaluating different training configurations, datasets, or adaptation strategies on large models can require substantial computational resources, making extensive experimentation impractical for researchers with limited access to computing infrastructure.
+
+One potential solution is to use smaller language models as computationally inexpensive proxies for larger models. If the behavior of smaller models provides reliable information about the performance of larger models, researchers could conduct preliminary experiments at smaller scales and use the resulting observations to forecast downstream performance at larger scales. Such an approach could reduce the computational cost of model development, facilitate more efficient experimentation, and inform decisions about allocating training resources.
+
+Prior research has demonstrated the potential of small-scale experiments for informing large-scale language model development. DoReMi \citep{xie2023doremioptimizingdatamixtures}  employs smaller proxy models to optimize pretraining data mixtures, while LESS \citep{xia2024lessselectinginfluentialdata} leverages gradient-based information to identify influential instruction-tuning examples. More recently, DataDecide \citep{magnusson2025datadecidepredictbestpretraining} investigates whether small-scale experiments can predict the relative effectiveness of pretraining datasets. Although these studies demonstrate the utility of proxy models for data selection and training decisions, accurately predicting the absolute downstream performance of larger models after post-training remains a challenging problem.
+
+A central difficulty is that downstream task accuracy may not scale smoothly with model size. Smaller models may lack the capabilities required to solve a particular task, resulting in uniformly low accuracy across multiple model scales. Consequently, forecasting methods fitted to these observations may fail to capture improvements that occur at larger scales. This issue is particularly relevant to mathematical reasoning tasks, where producing a correct answer often requires multiple reasoning steps. Moreover, a forecasting method that performs well within a small range of model sizes may not generalize reliably when extrapolated beyond that range.
+
+In this work, we investigate the following central research question:
+
+Can the post-training accuracy of large language models be reliably predicted using experimental results from smaller models?
+
+To answer this question, we conduct a systematic cross-scale study using the Pythia model family \citep{biderman2023pythiasuiteanalyzinglarge}, which provides models with different parameter counts trained under a controlled pretraining framework. We fine-tune eight Pythia models, ranging from 70 million to 12 billion parameters, on 6,000 mathematical reasoning examples from MetaMath-Shepherd. We investigate both full-parameter fine-tuning and Low-Rank Adaptation (LoRA) \citep{hu2021loralowrankadaptationlarge}, and evaluate their downstream mathematical reasoning performance using the GSM8K benchmark \citep{cobbe2021trainingverifierssolvemath}.
+
+We formulate post-training performance prediction as an extrapolation problem in which the observed accuracy of smaller models is used to estimate the accuracy of larger, held-out models. We compare three forecasting approaches: extrapolation based on model size, extrapolation based on model loss, and forecasting using a Claude Opus 5.5 agent. We additionally investigate how the selection of proxy models influences forecasting reliability by comparing predictions generated from different ranges of model sizes.
+
+Our experimental results reveal several important limitations of cross-scale performance forecasting. First, predictions based on very small models consistently underestimate the downstream accuracy of larger models. Second, the relative effectiveness of forecasting methods changes across model scales: loss-based extrapolation performs better when predicting smaller models but is outperformed by size-based extrapolation when predicting larger models. Finally, replacing the smallest proxy model with a more capable model reduces forecasting error by approximately 70\%, suggesting that proxy models must exhibit sufficient task-specific competence to provide informative scaling signals.
+
+The main contributions of this work are fourfold. First, we conduct a cross-scale empirical evaluation of post-training accuracy forecasting across eight Pythia model sizes using both full-parameter fine-tuning and LoRA. Second, we compare three forecasting approaches—model-size-based extrapolation, loss-based extrapolation, and LLM-based forecasting—to examine their ability to generalize across model scales. Third, we analyze forecasting failures and demonstrate that extrapolating from models with limited mathematical reasoning capabilities can substantially underestimate the downstream performance of larger models. Finally, we investigate the impact of proxy model selection and show that incorporating a more capable proxy model substantially improves forecasting accuracy, highlighting the importance of task-specific competence in small-scale forecasting experiments.
+
+
+%RELATED WORK
+\section{Related Work}
+
+\paragraph{Scaling Laws and Performance Prediction.}
+Scaling laws provide an empirical foundation for
+predicting the performance of large language models
+(LLMs) from smaller-scale experiments.
+\citet{kaplan2020scalinglawsneurallanguage} demonstrate
+that language modeling loss follows predictable
+power-law relationships with model size, training data
+size, and computational resources.
+\citet{hoffmann2022trainingcomputeoptimallargelanguage}
+extend this analysis by investigating the optimal
+allocation of computational resources between model
+parameters and training tokens. While these studies
+primarily focus on pretraining loss,
+\citet{gadre2024languagemodelsscalereliably} investigate
+the relationship between language model perplexity
+and downstream task performance.
+\citet{grattafiori2024llama3herdmodels} introduce a
+loss-based forecasting approach in the Llama 3 technical
+report, establishing a sigmoidal relationship between
+negative log-likelihood and downstream accuracy.
+We adapt this established approach as our primary
+forecasting baseline. However,
+\citet{lourie-etal-2025-scaling} find that predictable
+downstream scaling occurs in only 39\% of the settings
+examined in their meta-analysis. Motivated by these
+findings, our work investigates the reliability of
+cross-scale performance forecasting in the post-training
+setting.
+
+\paragraph{Emergent Abilities in Large Language Models.}
+\citet{wei2022emergentabilitieslargelanguage} characterize
+emergent abilities as capabilities that are absent in
+smaller models but become observable at larger scales.
+Such behavior presents a challenge for conventional
+scaling laws because substantial performance improvements
+may not be predictable from small-scale observations.
+However, \citet{schaeffer2023emergentabilitieslargelanguage}
+argue that apparent emergence can arise from nonlinear
+or discontinuous evaluation metrics rather than abrupt
+changes in underlying model capabilities. Our work
+examines this phenomenon from a forecasting perspective
+rather than attempting to establish whether emergence
+represents a genuine discontinuity. Specifically, we
+investigate whether forecasting methods can anticipate
+substantial improvements in mathematical reasoning
+accuracy before their onset becomes observable, and
+whether incorporating a proxy model exhibiting such
+improvements enables more reliable predictions.
+
+\paragraph{Small Models as Proxies for Large Models.}
+Prior research has demonstrated the effectiveness of
+small-scale experiments in informing large-scale
+training decisions. DoReMi
+\citep{xie2023doremioptimizingdatamixtures} employs a
+small proxy model to optimize pretraining data mixture
+proportions, while LESS
+\citep{xia2024lessselectinginfluentialdata} uses
+gradient-based influence estimates to select informative
+examples for instruction tuning. More recently,
+DataDecide
+\citep{magnusson2025datadecidepredictbestpretraining}
+investigates whether inexpensive pretraining experiments
+can predict the relative effectiveness of different
+data configurations, demonstrating that rankings
+obtained from smaller models provide useful guidance
+for larger-scale training. Unlike these studies, which
+primarily focus on data selection and relative
+performance comparisons, our work aims to predict
+absolute post-training accuracy. Furthermore, we
+investigate how the task-specific capabilities of
+proxy models influence the reliability of cross-scale
+forecasting.
+
+\paragraph{Post-Training and Cross-Scale Evaluation.}
+Supervised instruction fine-tuning has been shown to
+improve downstream performance across different model
+scales
+\citep{chung2022scalinginstructionfinetunedlanguagemodels},
+while parameter-efficient adaptation methods such as
+LoRA \citep{hu2021loralowrankadaptationlarge} reduce
+the number of trainable parameters required for model
+adaptation. We employ the Pythia model family
+\citep{biderman2023pythiasuiteanalyzinglarge}, which
+provides models of varying sizes trained under
+controlled pretraining conditions, and evaluate their
+mathematical reasoning performance using GSM8K
+\citep{cobbe2021trainingverifierssolvemath}. Our study
+extends existing performance forecasting research to
+the post-training setting by comparing established
+statistical extrapolation methods with LLM-based
+forecasting agents under both full-parameter fine-tuning
+and LoRA. In particular, we investigate the distinction
+between forecasting the emergence of task-specific
+capabilities and forecasting their subsequent
+improvement once their onset has been observed.
+
+% Technical approach
+\section{Method}
+\subsection{Problem Formulation}
+
+We formulate post-training accuracy prediction as a 
+cross-scale extrapolation problem. Given a family of 
+pretrained language models with different parameter counts, 
+a fixed post-training dataset, and a fine-tuning strategy, 
+our objective is to predict the downstream accuracy of 
+larger models using experimental observations obtained 
+from smaller models.
+
+Let $N$ denote the number of parameters of a pretrained 
+language model, $\mathcal{D}$ denote the post-training 
+dataset, and $r$ denote the fine-tuning strategy. We define 
+$A_r(N)$ as the downstream accuracy achieved by a model 
+of size $N$ after fine-tuning on $\mathcal{D}$ using 
+strategy $r$.
+
+Given a set of smaller proxy models $\mathcal{P}$ and 
+their observed accuracies, we aim to estimate the accuracy 
+of larger target models $\mathcal{T}$ without directly 
+observing their post-training performance. Formally, the 
+available proxy observations are represented as
+
+\begin{equation}
+    \mathcal{S}_r =
+    \left\{(N_i, A_r(N_i))\right\}_{N_i \in \mathcal{P}}.
+\end{equation}
+
+The forecasting objective is to estimate
+
+\begin{equation}
+    \widehat{A}_r(N_j) = f_r(N_j; \mathcal{S}_r),
+    \quad N_j \in \mathcal{T},
+\end{equation}
+
+where $f_r$ denotes a forecasting function and 
+$\widehat{A}_r(N_j)$ represents the predicted downstream 
+accuracy of target model $N_j$. Depending on the forecasting 
+method, additional signals such as model loss may also 
+be available.
+
+The objective is to minimize the discrepancy between 
+predicted and actual target-model accuracies. This 
+formulation allows us to investigate whether performance 
+trends observed at smaller scales generalize to larger 
+models and whether inexpensive proxy experiments provide 
+sufficient information for reliable extrapolation.
+
+
+\subsection{Model Selection and Experimental Setup}
+
+We use the Pythia model family, which provides a collection 
+of pretrained language models across multiple parameter scales. Pythia is particularly suitable for our study because its models share a consistent tokenizer and controlled pretraining framework, reducing potential confounding factors when analyzing the relationship between model size and downstream performance.
+
+We conduct experiments on eight Pythia models containing 
+70M, 160M, 410M, 1B, 1.4B, 2.8B, 6.9B, and 12B 
+parameters. Each model is fine-tuned on the same dataset 
+of 6,000 mathematical reasoning examples from 
+MetaMath-Shepherd. Using a fixed dataset across all model 
+sizes enables us to focus on the relationship between 
+model scale, fine-tuning strategy, and downstream accuracy.
+
+In our primary forecasting experiment, we use the 160M, 
+410M, and 1B models as proxy models, while the 1.4B, 
+2.8B, 6.9B, and 12B models serve as prediction targets.
+
+Specifically, the proxy and target sets are defined as
+
+\begin{align}
+    \mathcal{P} &= 
+    \{160\mathrm{M}, 410\mathrm{M}, 1\mathrm{B}\}, \\
+    \mathcal{T} &= 
+    \{1.4\mathrm{B}, 2.8\mathrm{B}, 
+      6.9\mathrm{B}, 12\mathrm{B}\}.
+\end{align}
+
+Although the larger models are fine-tuned to establish 
+ground-truth performance, their downstream accuracies 
+are withheld from the forecasting methods. Model-size 
+information and permitted model-loss measurements are 
+made available to the corresponding forecasting methods.
+
+This experimental design simulates a scenario in which 
+researchers attempt to estimate the downstream performance 
+of larger models before observing their actual 
+post-training accuracy.
+
+\subsection{Fine-Tuning Strategies}
+
+We employ two adaptation strategies: full-parameter 
+fine-tuning, which updates all pretrained model 
+parameters, and Low-Rank Adaptation (LoRA), which freezes pretrained weights and introduces trainable low-rank matrices. Both strategies are applied to all eight Pythia models using the same training dataset, resulting in 16  training runs. This allows us to examine whether post-training scaling behavior and forecasting reliability differ across adaptation strategies.
+
+\subsection{Performance Forecasting Methods}
+
+We compare three forecasting approaches that utilize 
+different signals to estimate the post-training accuracy 
+of larger language models.
+
+\paragraph{Model-Size-Based Extrapolation.}
+
+The first approach uses model parameter count as the 
+primary predictor of downstream accuracy. Given the 
+observed accuracies of the proxy models, we estimate 
+the relationship between model size and post-training 
+performance and extrapolate this relationship to larger 
+model scales.
+
+Because the parameter counts span several orders of 
+magnitude, logarithmic model size provides a natural 
+representation for analyzing scaling trends. A simple 
+linear formulation, as considered in our original 
+experimental proposal, is
+
+\begin{equation}
+    \widehat{A}_r(N)
+    =
+    \beta_{0,r} + \beta_{1,r}\log N,
+    \label{eq:size}
+\end{equation}
+
+where $\beta_{0,r}$ and $\beta_{1,r}$ represent the 
+intercept and slope of the forecasting function, 
+respectively.
+
+Under this formulation, the parameters can be estimated 
+using the observations from the proxy models by minimizing 
+the squared prediction error:
+
+\begin{equation}
+    \min_{\beta_{0,r},\beta_{1,r}}
+    \sum_{N_i \in \mathcal{P}}
+    \left[
+        A_r(N_i) -
+        \widehat{A}_r(N_i)
+    \right]^2.
+\end{equation}
+
+The resulting relationship is extrapolated to the target 
+model sizes to estimate their post-training accuracies. 
+This formulation illustrates a basic size-based forecasting 
+model; the exact fitting procedure used in the completed 
+experiments requires confirmation.
+
+This approach serves as a baseline because model size 
+is known before training and does not require additional 
+measurements from the target model. However, its 
+effectiveness depends on whether the performance trend 
+observed at smaller scales remains representative of 
+the behavior of larger models.
+
+
+\paragraph{Loss-Based Extrapolation.}
+
+The second approach uses model loss as a predictor of 
+downstream accuracy. Rather than relying exclusively 
+on parameter count, this method estimates the relationship 
+between the observed losses and downstream accuracies 
+of the proxy models.
+
+Let $\ell_r(N)$ denote the available loss measurement 
+associated with a model of size $N$ under fine-tuning 
+strategy $r$. The forecasting function can be 
+represented generally as
+
+\begin{equation}
+    \widehat{A}_r(N)
+    =
+    g_r\left(\ell_r(N)\right),
+    \label{eq:loss}
+\end{equation}
+
+where $g_r$ is estimated using the proxy observations
+
+\begin{equation}
+    \mathcal{S}^{\mathrm{loss}}_r =
+    \left\{
+        \left(\ell_r(N_i), A_r(N_i)\right)
+    \right\}_{N_i \in \mathcal{P}}.
+\end{equation}
+
+The learned relationship is subsequently applied to 
+the available loss measurements of the target models 
+to estimate their downstream performance.
+
+The motivation for this approach is that loss provides 
+information about how well a language model predicts 
+tokens, potentially capturing aspects of model capability 
+that parameter count alone cannot represent. Nevertheless, 
+improvements in loss do not necessarily translate directly 
+into improvements in task-specific accuracy, particularly 
+for mathematical reasoning tasks that require multiple 
+correct reasoning steps.
+
+Unlike size-based extrapolation, this approach requires 
+access to target-model loss measurements. Its practical 
+computational advantage therefore depends on how these 
+measurements are obtained.
+
+
+\paragraph{LLM-Based Forecasting.}
+
+The third approach employs a Claude Opus 5.5 agent to 
+predict downstream accuracy using the available 
+experimental observations. The agent is provided with 
+proxy-model results and permitted model-loss information 
+while the actual downstream accuracies of the target 
+models remain hidden.
+
+Conceptually, the forecasting process can be represented 
+as
+
+\begin{equation}
+    \widehat{A}_r(N_j)
+    =
+    f_{\mathrm{LLM}}
+    \left(N_j, \mathcal{S}_r, \mathcal{I}_r\right),
+    \label{eq:llm}
+\end{equation}
+
+where $\mathcal{I}_r$ denotes the additional experimental 
+information available to the agent.
+
+Unlike conventional extrapolation approaches that rely 
+on a predetermined statistical relationship, an LLM-based 
+forecaster can potentially identify nonlinear trends, 
+incorporate multiple experimental signals, and reason 
+about limitations in the observed small-scale results.
+
+We compare the agent's predictions against those generated 
+by the two statistical approaches to investigate whether 
+an LLM-based forecasting strategy can improve prediction 
+accuracy. Since the agent-based experiment consists of 
+a single reported trial, its results are treated as 
+exploratory.
+
+\subsection{Evaluation Protocol and Metrics}
+
+We evaluate the downstream mathematical reasoning 
+performance of all fine-tuned models using the GSM8K 
+benchmark. The evaluation 
+consists of 1,319 mathematical word problems, with model 
+performance measured by the proportion of problems for 
+which the model generates the correct final answer.
+
+\paragraph{Downstream Accuracy.}
+
+Let $M$ denote the number of evaluation examples, 
+$y_i$ denote the ground-truth answer, and $\hat{y}_i$ 
+denote the answer generated by the model. Accuracy is 
+defined as
+
+\begin{equation}
+    \mathrm{Accuracy}
+    =
+    \frac{1}{M}
+    \sum_{i=1}^{M}
+    \mathbb{1}(\hat{y}_i = y_i),
+    \label{eq:accuracy}
+\end{equation}
+
+where $\mathbb{1}(\cdot)$ is an indicator function 
+that returns one when the predicted answer matches 
+the reference answer and zero otherwise.
+
+\paragraph{Log-Odds Prediction Error.}
+
+Our primary forecasting metric measures prediction 
+error in log-odds space. Given an accuracy value 
+$p \in (0,1)$, its log-odds transformation is defined as
+
+\begin{equation}
+    \mathrm{logit}(p)
+    =
+    \log\left(\frac{p}{1-p}\right).
+    \label{eq:logit}
+\end{equation}
+
+Transforming accuracy into log-odds provides a 
+representation that accounts for the bounded nature 
+of accuracy and emphasizes relative differences 
+when accuracy values are small.
+
+An illustrative absolute prediction error in log-odds 
+space is
+
+\begin{equation}
+    e_j =
+    \left|
+        \mathrm{logit}(\widehat{A}_r(N_j))
+        -
+        \mathrm{logit}(A_r(N_j))
+    \right|.
+    \label{eq:logodds_error}
+\end{equation}
+
+The reported evaluation also assigns greater importance 
+to prediction errors on larger target models, reflecting 
+the higher computational costs associated with training 
+these models. A general weighted aggregation of the 
+absolute log-odds discrepancies can be written as
+
+\begin{equation}
+    E_r =
+    \frac{
+        \sum_{N_j \in \mathcal{T}} w_j e_j
+    }{
+        \sum_{N_j \in \mathcal{T}} w_j
+    },
+    \label{eq:weighted_error}
+\end{equation}
+
+where $w_j$ denotes the importance assigned to target 
+model $N_j$. Larger target models receive greater 
+importance. The precise weighting and aggregation 
+procedure must be confirmed against the experimental 
+implementation.
+
+Lower forecasting error indicates a closer correspondence 
+between predicted and observed downstream performance.
+
+\paragraph{Absolute Accuracy Error.}
+
+In addition to log-odds error, we examine absolute 
+differences between predicted and observed accuracy 
+in percentage points:
+
+\begin{equation}
+    \Delta_j =
+    100 \left|
+        \widehat{A}_r(N_j) - A_r(N_j)
+    \right|.
+    \label{eq:absolute_error}
+\end{equation}
+
+This measure provides a more interpretable assessment 
+of forecasting performance.
+
+We also compare forecasting performance across different 
+target scales to investigate whether methods that perform 
+well when predicting smaller models maintain their 
+effectiveness when extrapolating to larger models.
+
+\subsection{Forecasting Emergent Behavior}
+\label{sec:emergent_behavior}
+
+A central objective of our study is to investigate 
+whether forecasting methods can anticipate emergent 
+task-specific capabilities at larger model scales. 
+When smaller models exhibit limited task-specific 
+capabilities, their performance trends may provide 
+insufficient information about the behavior of larger 
+models. To investigate this challenge, we design two 
+experimental settings that differ in whether the 
+forecaster has access to observations from a model 
+exhibiting the onset of improved mathematical reasoning 
+capabilities.
+
+\paragraph{Experiment I: Forecasting Without Observing 
+Emergent Behavior.}
+
+In the first setting, we provide the forecasters with 
+experimental results from the 160M, 410M, and 1B 
+Pythia models and task them with predicting the 
+post-training accuracy of the 1.4B, 2.8B, 6.9B, 
+and 12B models. Formally, the proxy and target model 
+sets are defined as
+
+\begin{align}
+    \mathcal{P}_1 &= 
+    \{160\mathrm{M}, 410\mathrm{M}, 1\mathrm{B}\}, \\
+    \mathcal{T}_1 &= 
+    \{1.4\mathrm{B}, 2.8\mathrm{B}, 
+      6.9\mathrm{B}, 12\mathrm{B}\}.
+\end{align}
+
+The actual downstream accuracies of the target models 
+are withheld throughout the forecasting process. 
+This setting evaluates whether forecasters can 
+anticipate emergent task-specific capabilities at 
+larger scales without directly observing their onset 
+in the proxy models.
+
+\paragraph{Experiment II: Forecasting After Observing 
+Emergent Behavior.}
+
+In the second setting, we replace the 160M proxy 
+model with the 1.4B model, resulting in a proxy 
+set consisting of the 410M, 1B, and 1.4B models. 
+The forecasters are then tasked with predicting the 
+post-training accuracy of the remaining larger models. 
+The proxy and target model sets are defined as
+
+\begin{align}
+    \mathcal{P}_2 &= 
+    \{410\mathrm{M}, 1\mathrm{B}, 1.4\mathrm{B}\}, \\
+    \mathcal{T}_2 &= 
+    \{2.8\mathrm{B}, 6.9\mathrm{B}, 12\mathrm{B}\}.
+\end{align}
+
+This setting investigates whether providing empirical 
+evidence of the onset of emergent capabilities enables 
+forecasters to better capture subsequent performance 
+improvements across model scales.
+
+Both experimental settings maintain the same number 
+of proxy models,
+
+\begin{equation}
+    |\mathcal{P}_1| = |\mathcal{P}_2| = 3,
+\end{equation}
+
+while varying the range of model scales and capabilities 
+represented in the available observations. We conduct 
+this comparison for both full-parameter fine-tuning 
+and LoRA to examine whether the effect of observing 
+emergent behavior is consistent across adaptation 
+strategies. Through these experiments, we aim to 
+distinguish between the ability to anticipate the 
+emergence of a capability and the ability to forecast 
+its subsequent improvement once its onset has been 
+observed.
+
+\subsection{Proxy Model Selection and Ablation Study}
+
+An important component of our methodology is 
+investigating how the selection of proxy models 
+influences forecasting accuracy. Very small language 
+models may exhibit limited task-specific capabilities, 
+resulting in uniformly low downstream accuracy. 
+Consequently, performance observations from these models 
+may provide insufficient information for estimating 
+the behavior of larger models.
+
+To investigate this issue, we conduct an ablation study 
+using two different proxy-model configurations:
+
+\begin{align}
+    \mathcal{P}_{\mathrm{small}}
+    &=
+    \{160\mathrm{M}, 410\mathrm{M}, 1\mathrm{B}\}, \\
+    \mathcal{P}_{\mathrm{large}}
+    &=
+    \{410\mathrm{M}, 1\mathrm{B}, 1.4\mathrm{B}\}.
+\end{align}
+
+The alternative configuration replaces the smallest 
+proxy model with a more capable model, providing 
+additional observations from a region of the scaling 
+curve where mathematical reasoning accuracy begins 
+to improve more substantially.
+
+By comparing forecasting errors under these two 
+configurations for both full-parameter fine-tuning and 
+LoRA, we investigate whether incorporating a more 
+capable proxy model improves the reliability of 
+
+% Intermediate results
+
+
+\section{Results and Analysis}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]
+    {figure/CS682_fig1.png}
+    \caption{Predicted and actual GSM8K accuracy across
+    Pythia model scales. Forecasts systematically
+    underestimate the performance of larger models.}
+    \label{fig:accuracy_forecast}
+\end{figure*}
+
+We evaluate the effectiveness of cross-scale post-training
+accuracy forecasting under different proxy model
+configurations and forecasting approaches. Our analysis
+focuses on whether forecasters can anticipate emergent
+task-specific capabilities, whether observing the onset
+of such capabilities improves forecasting accuracy, and
+whether forecasting performance at smaller scales
+generalizes to larger scales. All forecasting methods
+are evaluated using weighted mean absolute log-odds
+error, where lower values indicate more accurate
+predictions.
+
+\medskip
+\noindent\textbf{RQ1: Can small-scale experiments predict
+emergent behavior in larger models?}
+
+Table~\ref{tab:model_accuracy} presents the post-training
+GSM8K accuracy of the eight Pythia models under
+full-parameter fine-tuning and LoRA.
+
+\begin{table}[t]
+    \centering
+    \small
+    \begin{tabular}{lrr}
+        \toprule
+        \textbf{Model} &
+        \textbf{Full FT (\%)} &
+        \textbf{LoRA (\%)} \\
+        \midrule
+        70M  & 1.52 & 1.21 \\
+        160M & 1.06 & 2.58 \\
+        410M & 2.43 & 1.90 \\
+        1B   & 3.11 & 2.35 \\
+        \midrule
+        1.4B & 7.66 & 4.47 \\
+        2.8B & 12.96 & 8.19 \\
+        6.9B & 15.16 & 11.75 \\
+        12B  & \textbf{18.50} & \textbf{14.63} \\
+        \bottomrule
+    \end{tabular}
+    \caption{Post-training GSM8K accuracy across
+    different Pythia model scales under full-parameter
+    fine-tuning and LoRA.}
+    \label{tab:model_accuracy}
+\end{table}
+
+We observe two distinct performance regimes across model
+scales. Models containing up to 1B parameters achieve
+relatively low accuracy, ranging from approximately
+1\% to 3\%, with limited and sometimes non-monotonic
+improvements as model size increases. However, beyond
+1B parameters, downstream accuracy increases substantially
+under both fine-tuning strategies. In particular, the
+accuracy of the fully fine-tuned model increases from
+3.11\% at 1B parameters to 7.66\% at 1.4B parameters,
+indicating the onset of substantially improved
+mathematical reasoning performance.
+
+As illustrated in Figure~\ref{fig:accuracy_forecast},
+forecasting based on observations from the 160M, 410M,
+and 1B models substantially underestimates the performance
+of larger models. For full-parameter fine-tuning, the
+base-loss forecasting method predicts a GSM8K accuracy
+of 5.32\% for the 12B model, whereas its actual accuracy
+is 18.50\%. Similarly, for LoRA, the predicted accuracy
+remains approximately constant at 2\% across target
+model scales, despite the actual accuracy reaching
+14.63\%. All eight base-loss predictions underestimate
+their corresponding target accuracies.
+
+These results indicate that performance trends observed
+exclusively in the low-accuracy regime provide
+insufficient information about subsequent improvements
+at larger scales. Furthermore, the discrepancy between
+predicted and actual accuracy increases with model
+size, suggesting that the forecasting failure is
+systematic rather than an isolated prediction error.
+Conventional extrapolation methods can capture local
+scaling trends but struggle to anticipate changes in
+those trends associated with emerging task-specific
+capabilities.
+
+
+\medskip
+\noindent\textbf{RQ2: Can LLM-based forecasting agents
+outperform conventional extrapolation methods?}
+
+To investigate whether more sophisticated forecasting
+approaches can overcome the limitations of conventional
+extrapolation, we compare the base-loss and model-size
+methods against four LLM-based forecasting agents.
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrr}
+        \toprule
+        \textbf{Method} &
+        \textbf{Error} $\downarrow$ &
+        \textbf{Reduction} \\
+        \midrule
+        Base-loss extrapolation & 1.5674 & -- \\
+        Model-size extrapolation & 1.1924 & 23.9\% \\
+        \midrule
+        GPT-5.6-Terra & 1.4933 & 4.7\% \\
+        Claude Sonnet 5 & 1.2554 & 19.9\% \\
+        Claude Opus 5.5 & 0.8205 & 47.7\% \\
+        GPT-6-Astra & \textbf{0.4820}
+                    & \textbf{69.2\%} \\
+        \bottomrule
+    \end{tabular}
+    \caption{Forecasting performance of statistical
+    methods and LLM-based agents. Error reduction
+    is measured relative to the base-loss baseline.
+    Each agent is evaluated once in the reported
+    evaluation batch.}
+    \label{tab:forecast_comparison}
+\end{table}
+
+As shown in Table~\ref{tab:forecast_comparison},
+LLM-based agents can improve forecasting performance,
+although the extent of improvement varies considerably
+across agents. GPT-6-Astra achieves the lowest forecasting
+error of 0.4820, representing a 69.2\% reduction relative
+to the base-loss baseline. Claude Opus 5.5 also
+substantially improves upon both statistical methods,
+achieving an error of 0.8205. However, GPT-5.6-Terra
+and Claude Sonnet 5 do not outperform the simpler
+model-size extrapolation method.
+
+Despite these improvements, systematic underestimation
+remains a major limitation. For example, GPT-6-Astra
+predicts an accuracy of 12.2\% for the fully fine-tuned
+12B model, compared with its actual accuracy of 18.5\%.
+Claude Opus 5.5 similarly underestimates all eight
+target accuracies.
+
+An examination of the forecasting procedures reveals
+that the stronger agents investigate more informative
+signals than aggregate model loss alone, including
+arithmetic-specific token likelihoods and the reasoning
+quality of proxy-model generations. Nevertheless,
+these signals do not fully resolve the difficulty of
+estimating the magnitude of downstream performance
+improvements.
+
+The results therefore suggest that more sophisticated
+forecasting methods can partially mitigate extrapolation
+failures but do not necessarily overcome the fundamental
+challenge of forecasting emergent behavior.
+
+
+\medskip
+\noindent\textbf{RQ3: Does observing emergent behavior
+in proxy models improve forecasting accuracy?}
+
+To investigate whether forecasting becomes more reliable
+once the onset of emergent behavior is observable, we
+compare two proxy model configurations. The first
+configuration consists of the 160M, 410M, and 1B models,
+whereas the second consists of the 410M, 1B, and 1.4B
+models. Both configurations contain the same number
+of proxy models, but the latter includes a model
+exhibiting substantially improved mathematical
+reasoning performance.
+
+Unlike the smaller proxy models, the fully fine-tuned
+1.4B model achieves a GSM8K accuracy of 7.66\%,
+providing empirical evidence of the transition toward
+stronger task-specific capabilities.
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{lrrr}
+        \toprule
+        \textbf{Recipe} &
+        \textbf{Before} &
+        \textbf{After} &
+        \textbf{Reduction} \\
+        \midrule
+        Full FT & 1.2575 & 0.2700 & 78.5\% \\
+        LoRA    & 1.8772 & 0.6626 & 64.7\% \\
+        \midrule
+        Overall & 1.5674 & \textbf{0.4663}
+                & \textbf{70.3\%} \\
+        \bottomrule
+    \end{tabular}
+    \caption{Effect of observing emergent behavior
+    on base-loss forecasting error. Before corresponds
+    to proxies \{160M, 410M, 1B\}, while after
+    corresponds to proxies \{410M, 1B, 1.4B\}.
+    The configurations differ in their held-out
+    target sets and associated weights.}
+    \label{tab:emergence_ablation}
+\end{table}
+
+As shown in Table~\ref{tab:emergence_ablation},
+forecasting accuracy improves substantially when
+the more capable proxy model is included. For
+full-parameter fine-tuning, forecasting error decreases
+from 1.2575 to 0.2700, corresponding to a reduction
+of 78.5\%. Similarly, for LoRA, the error decreases
+from 1.8772 to 0.6626, corresponding to a reduction
+of 64.7\%. Across both fine-tuning strategies, the
+overall forecasting error decreases by approximately
+70.3\%.
+
+Notably, after incorporating the 1.4B proxy model,
+even the conventional base-loss forecasting method
+achieves an error comparable to that of the strongest
+LLM-based agent operating under the original proxy
+configuration. Although these results are obtained
+under different forecasting conditions and are
+therefore not directly comparable, they illustrate
+the potential importance of informative proxy
+observations relative to forecasting-method
+complexity.
+
+These findings suggest that predicting the subsequent
+improvement of a capability may be substantially
+easier than anticipating its initial emergence.
+Once evidence of improved task-specific capabilities
+becomes available, forecasters can better estimate
+the scaling behavior of larger models.
+
+However, including the 1.4B model also reduces the
+extrapolation distance and changes the held-out
+target set and its associated weighting. Therefore,
+the observed improvement cannot be attributed
+exclusively to the presence of emergent behavior.
+Nevertheless, the consistent reduction in forecasting
+error across both fine-tuning strategies highlights
+the importance of selecting sufficiently capable
+proxy models.
+
+
+\medskip
+\noindent\textbf{RQ4: Does successful forecasting at
+smaller scales generalize to larger scales?}
+
+We further investigate whether forecasting performance
+at smaller model scales serves as a reliable indicator
+of forecasting performance at larger scales.
+Specifically, we compare the base-loss and model-size
+extrapolation methods when forecasting the 1B model
+during validation and the larger held-out models
+during testing.
+
+\begin{table}[t]
+    \centering
+    \small
+    \begin{tabular}{lrr}
+        \toprule
+        \textbf{Method} &
+        \textbf{Validation} &
+        \textbf{Test} \\
+        \midrule
+        Base-loss extrapolation &
+        \textbf{0.16} & 1.57 \\
+        Model-size extrapolation &
+        0.56 & \textbf{1.19} \\
+        \bottomrule
+    \end{tabular}
+    \caption{Forecasting performance during
+    small-scale validation and large-scale testing.
+    The relative ranking of the two methods
+    reverses between validation and test evaluation.}
+    \label{tab:validation_reversal}
+\end{table}
+
+As shown in Table~\ref{tab:validation_reversal},
+although base-loss extrapolation achieves substantially
+lower error when predicting the 1B model, its
+performance deteriorates when extrapolating to larger
+models. In contrast, model-size extrapolation performs
+worse during small-scale validation but achieves lower
+forecasting error on the larger held-out targets.
+
+This reversal suggests that validation performed
+entirely within a low-capability regime may not
+adequately evaluate a forecasting method's ability
+to anticipate changes in scaling behavior.
+Consequently, selecting a forecasting method based
+solely on small-scale validation performance may
+lead to suboptimal predictions at larger scales.
+
+Taken together, our results suggest that reliable
+post-training accuracy forecasting depends not only
+on the choice of forecasting method but also on the
+capabilities represented in the available proxy
+models. While advanced forecasting agents can extract
+additional predictive signals, observing the onset
+of task-specific capabilities substantially improves
+the reliability of conventional extrapolation in
+our experiments.
+
+
+%Intermediate conclusions
+\section{Conclusion}
+
+In this work, we investigated whether post-training
+accuracy at larger model scales can be reliably
+predicted using experimental observations from smaller
+models. Through experiments across eight Pythia model
+sizes under full-parameter fine-tuning and LoRA, we
+identified a fundamental challenge in cross-scale
+forecasting: performance trends observed in smaller
+models do not necessarily capture the emergence of
+stronger task-specific capabilities at larger scales.
+Both conventional extrapolation methods and LLM-based
+forecasting agents tend to underestimate the performance
+of larger models, although the strongest agents
+substantially reduce forecasting error.
+
+Our most important finding is that observing the onset
+of emergent behavior substantially improves forecasting
+accuracy. Replacing the smallest proxy model with a
+more capable model reduces the overall base-loss
+forecasting error by approximately 70.3\%. This suggests
+that predicting the subsequent improvement of a capability
+may be considerably easier than anticipating its initial
+emergence. Furthermore, the reversal in the relative
+performance of statistical forecasting methods between
+small-scale validation and large-scale testing demonstrates
+that successful forecasting at smaller scales does not
+necessarily guarantee reliable extrapolation.
+
+These findings highlight that the effectiveness of
+cross-scale forecasting depends not only on the
+sophistication of the forecasting method but also on
+the informativeness of the selected proxy models.
+From a practical perspective, investing additional
+computational resources in a sufficiently capable proxy
+model may be more beneficial than developing increasingly
+complex forecasting methods using observations from
+models with limited task-specific capabilities.
+
+Future work should investigate whether these findings
+generalize across different model families, post-training
+datasets, and downstream tasks. Additionally, identifying
+inexpensive signals that precede the emergence of
+task-specific capabilities and developing principled
+strategies for proxy model selection represent promising
+directions toward more reliable and computationally
+efficient post-training performance forecasting.
+
+\section{Contribution}
+Po-Hsiang Wang: Complete the Final Report.
+
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{main}
+}
+
+
+\end{document}
