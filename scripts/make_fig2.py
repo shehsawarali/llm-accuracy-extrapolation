@@ -6,6 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+from matplotlib.lines import Line2D
 
 task, out = sys.argv[1], sys.argv[2]
 g = json.load(open(f"{task}/evidence/accuracy-grid.json"))
@@ -39,26 +40,27 @@ for ax, r in zip(axes, ["full", "lora"]):
     ax.plot([x["1b"]] + [x[t] for t in T1], [100 * acc[r]["1b"]] + f1, color=GRAY, lw=1.6, ls=(0, (3, 2)), zorder=3)
     f2 = fit(sizes[1:4], T2, r)
     ax.plot([x["1.4b"]] + [x[t] for t in T2], [100 * acc[r]["1.4b"]] + f2, color=c, lw=1.6, ls=(0, (1.2, 1.6)), zorder=3)
-    xe = x["12b"] * 1.12
-    ys = {"Actual": 100 * acc[r]["12b"], "With 1.4B proxy": f2[-1], "Proxies up to 1B": f1[-1]}
-    # nudge labels apart
-    order = sorted(ys, key=lambda k: ys[k]); pos = {}; last = -9
-    for k in order:
-        y = max(ys[k], last + 2.4); pos[k] = y; last = y
-    for k, col in [("Actual", INK), ("With 1.4B proxy", INK2), ("Proxies up to 1B", INK2)]:
-        ax.text(xe, pos[k], f"{k} ({ys[k]:.1f}%)", va="center", ha="left", color=col, fontsize=6.8)
+    # Legend: what each line style is, with its value at 12B.
+    handles = [Line2D([], [], color=c, lw=2, marker="o", ms=3.5, mec="white", mew=0.8),
+               Line2D([], [], color=c, lw=1.6, ls=(0, (1.2, 1.6))),
+               Line2D([], [], color=GRAY, lw=1.6, ls=(0, (3, 2)))]
+    names = [f"Actual ({100 * acc[r]['12b']:.1f}%)", f"Fit with 1.4B proxy ({f2[-1]:.1f}%)",
+             f"Fit, proxies up to 1B ({f1[-1]:.1f}%)"]
+    legend = ax.legend(handles, names, loc="upper left", bbox_to_anchor=(1.03, 1.0), frameon=False, fontsize=6.4,
+                       handlelength=2.3, handletextpad=0.6, labelspacing=0.6, borderaxespad=0.0)
+    for text in legend.get_texts(): text.set_color(INK)
     ax.set_xscale("log"); ax.set_ylim(0, 21); ax.set_yticks([0, 5, 10, 15, 20])
     ax.set_xlim(1.3e8, 1.3e10)
-    ax.set_ylabel("GSM8K accuracy (%)", color=INK2)
+    ax.set_ylabel("Accuracy (%)", color=INK2)
     ax.set_title(NAME[r], loc="left", fontsize=8, color=INK, pad=3, fontweight="bold")
     ax.grid(axis="y", color=GRID, lw=0.6); ax.set_axisbelow(True)
     for sp in ["top", "right"]: ax.spines[sp].set_visible(False)
     for sp in ["left", "bottom"]: ax.spines[sp].set_color("#bdbdbd")
     ax.tick_params(colors=INK2, length=2.5)
-    ax.text(1.2e9, 20.3, "jump", ha="center", va="top", fontsize=6.5, color=INK2)
+    ax.text(1.2e9, 20.3, "Jump", ha="center", va="top", fontsize=6.5, color=INK2)
 axes[1].set_xticks([P[s] for s in sizes]); axes[1].set_xticklabels([s.upper() for s in sizes], rotation=90, fontsize=6.8)
 axes[1].minorticks_off(); axes[0].minorticks_off()
 axes[1].set_xlabel("Model size (parameters, log scale)", color=INK2)
-fig.subplots_adjust(left=0.13, right=0.62, top=0.95, bottom=0.14, hspace=0.28)
+fig.subplots_adjust(left=0.12, right=0.56, top=0.95, bottom=0.14, hspace=0.28)
 fig.savefig(out, dpi=300)
 fig.savefig(out.rsplit(".", 1)[0] + ".png", dpi=200)

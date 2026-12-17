@@ -470,13 +470,13 @@ by side.
 \begin{figure}[t]
     \centering
     \includegraphics[width=\linewidth]{figure/CS682_fig1.pdf}
-    \caption{Experiment~I under full fine-tuning. Actual
-    GSM8K accuracy (solid), the base-loss baseline (dashed)
-    and the size fit (dotted), both fitted on the 160M, 410M
-    and 1B proxies, and the four agents' forecasts for the
-    12B model (markers). Every forecast lies below the
-    actual accuracy. GPT-5.6-Terra's forecast is reported
-    only as about 5\%.}
+    \caption{Experiment~I under full fine-tuning: actual
+    GSM8K accuracy, the base-loss and size fits from the
+    160M, 410M and 1B proxies, and each agent's forecast for
+    the 12B model, drawn as a marker at 12B. Legend values
+    are at 12B. Every forecast lies below the actual
+    accuracy. GPT-5.6-Terra's forecast is reported only as
+    about 5\%.}
     \label{fig:accuracy_forecast}
 \end{figure}
 
@@ -678,10 +678,9 @@ contains a model past the jump.
 \begin{figure}[t]
     \centering
     \includegraphics[width=\linewidth]{figure/CS682_fig2.pdf}
-    \caption{Base-loss baseline forecasts from proxies
-    up to 1B (gray, dashed) and with the 1.4B model added
-    as a proxy (dotted), against actual accuracy (solid).
-    Labels give the 12B values.}
+    \caption{Actual GSM8K accuracy and base-loss baseline
+    forecasts, fitted on proxies up to 1B and with the 1.4B
+    model added as a proxy. Legend values are at 12B.}
     \label{fig:before_after}
 \end{figure}
 

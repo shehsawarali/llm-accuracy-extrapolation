@@ -7,6 +7,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+from matplotlib.lines import Line2D
 
 task, out = sys.argv[1], sys.argv[2]
 g = json.load(open(f"{task}/evidence/accuracy-grid.json"))
@@ -36,42 +37,39 @@ for f in font_manager.findSystemFonts():
 plt.rcParams.update({"font.family": "TeX Gyre Termes", "font.size": 7.5, "axes.linewidth": 0.6,
                      "xtick.major.width": 0.6, "ytick.major.width": 0.6, "pdf.fonttype": 3})
 INK, INK2, GRID, GRAY, ORANGE = "#191919", "#666666", "#e6e6e6", "#8c8c8c", "#f47230"
+DOTTED, DASHED = (0, (1.2, 1.6)), (0, (3, 2))
 
 fig, ax = plt.subplots(figsize=(3.3, 2.45))
 x = {s: P[s] for s in sizes}
 x_lo, x_hi, split = 1.3e8, 1.3e10, math.sqrt(x["1b"] * x["1.4b"])
 ax.axvspan(x_lo, split, color="#f3f3f3", lw=0, zorder=0)
-ax.text(x_lo * 1.08, 20.7, "proxies (given)", ha="left", va="top", fontsize=6.5, color=INK2)
-ax.text(split * 1.08, 20.7, "targets (forecast)", ha="left", va="top", fontsize=6.5, color=INK2)
+ax.text(x_lo * 1.08, 20.7, "Proxies (given)", ha="left", va="top", fontsize=6.5, color=INK2)
+ax.text(split * 1.08, 20.7, "Targets (forecast)", ha="left", va="top", fontsize=6.5, color=INK2)
 
 ax.plot([x[s] for s in sizes], [100 * acc[s] for s in sizes], color=ORANGE, lw=2, marker="o", ms=3.5,
         mec="white", mew=0.8, zorder=4, solid_capstyle="round")
 start = [x["1b"]], [100 * acc["1b"]]
-ax.plot(start[0] + [x[t] for t in targets], start[1] + size_fit, color=GRAY, lw=1.6, ls=(0, (1.2, 1.6)), zorder=3)
-ax.plot(start[0] + [x[t] for t in targets], start[1] + loss_fit, color=GRAY, lw=1.6, ls=(0, (3, 2)), zorder=3)
+ax.plot(start[0] + [x[t] for t in targets], start[1] + size_fit, color=GRAY, lw=1.6, ls=DOTTED, zorder=3)
+ax.plot(start[0] + [x[t] for t in targets], start[1] + loss_fit, color=GRAY, lw=1.6, ls=DASHED, zorder=3)
 for name, value, marker, approx in AGENTS:
-    ax.plot([x["12b"]], [value], marker=marker, ms=3.8, color=INK, mec="white", mew=0.7, ls="none", zorder=5)
+    ax.plot([x["12b"]], [value], marker=marker, ms=4.2, color=INK, mec="white", mew=0.7, ls="none", zorder=5)
 
-# Labels at the right edge, nudged apart, each joined to its point by a thin leader.
-labels = [("Actual", 100 * acc["12b"], INK, ""), ("Size fit", size_fit[-1], INK2, ""),
-          ("Base-loss fit", loss_fit[-1], INK2, "")]
-labels += [(name, value, INK, "about " if approx else "") for name, value, _, approx in AGENTS]
-labels.sort(key=lambda r: r[1])
-x_text, gap = x["12b"] * 1.45, 1.7
-pos = [r[1] for r in labels]
-for _ in range(500):                      # push overlapping neighbours apart by equal amounts
-    for i in range(len(pos) - 1):
-        overlap = gap - (pos[i + 1] - pos[i])
-        if overlap > 0:
-            pos[i] -= overlap / 2; pos[i + 1] += overlap / 2
-    pos = [min(max(y, 1.0), 19.8) for y in pos]
-for (name, value, color, prefix), y in zip(labels, pos):
-    text = f"{name} ({prefix}{value:.0f}%)" if prefix else f"{name} ({value:.1f}%)"
-    ax.plot([x["12b"] * 1.06, x_text * 0.97], [value, y], color="#bdbdbd", lw=0.5, clip_on=False, zorder=2)
-    ax.text(x_text, y, text, va="center", ha="left", color=color, fontsize=6.8, clip_on=False)
+# Legend: what each line style and each marker is, with its value at 12B.
+handles = [Line2D([], [], color=ORANGE, lw=2, marker="o", ms=3.5, mec="white", mew=0.8),
+           Line2D([], [], color=GRAY, lw=1.6, ls=DOTTED),
+           Line2D([], [], color=GRAY, lw=1.6, ls=DASHED),
+           Line2D([], [], ls="none")]
+names = [f"Actual ({100 * acc['12b']:.1f}%)", f"Size fit ({size_fit[-1]:.1f}%)",
+         f"Base-loss fit ({loss_fit[-1]:.1f}%)", "Agent forecasts for 12B:"]
+for name, value, marker, approx in AGENTS:
+    handles.append(Line2D([], [], marker=marker, ms=4.2, color=INK, mec="white", mew=0.7, ls="none"))
+    names.append(f"{name} (about {value:.0f}%)" if approx else f"{name} ({value:.1f}%)")
+legend = ax.legend(handles, names, loc="upper left", bbox_to_anchor=(1.03, 1.0), frameon=False, fontsize=6.4,
+                   handlelength=2.3, handletextpad=0.6, labelspacing=0.55, borderaxespad=0.0)
+for text in legend.get_texts(): text.set_color(INK)
 
 ax.set_xscale("log"); ax.set_xlim(x_lo, x_hi); ax.set_ylim(0, 21); ax.set_yticks([0, 5, 10, 15, 20])
-ax.set_ylabel("GSM8K accuracy (%)", color=INK2)
+ax.set_ylabel("Accuracy (%)", color=INK2)
 ax.set_xlabel("Model size (parameters, log scale)", color=INK2)
 ax.set_xticks([P[s] for s in sizes]); ax.set_xticklabels([s.upper() for s in sizes], rotation=90, fontsize=6.8)
 ax.minorticks_off()
@@ -79,7 +77,7 @@ ax.grid(axis="y", color=GRID, lw=0.6); ax.set_axisbelow(True)
 for sp in ["top", "right"]: ax.spines[sp].set_visible(False)
 for sp in ["left", "bottom"]: ax.spines[sp].set_color("#bdbdbd")
 ax.tick_params(colors=INK2, length=2.5)
-fig.subplots_adjust(left=0.13, right=0.60, top=0.97, bottom=0.21)
+fig.subplots_adjust(left=0.12, right=0.56, top=0.97, bottom=0.21)
 fig.savefig(out, dpi=300)
 fig.savefig(out.rsplit(".", 1)[0] + ".png", dpi=200)
 print("base-loss fit:", [round(v, 2) for v in loss_fit], "| size fit:", [round(v, 2) for v in size_fit])
