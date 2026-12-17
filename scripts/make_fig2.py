@@ -44,7 +44,7 @@ for ax, r in zip(axes, ["full", "lora"]):
     handles = [Line2D([], [], color=c, lw=2, marker="o", ms=3.5, mec="white", mew=0.8),
                Line2D([], [], color=c, lw=1.6, ls=(0, (1.2, 1.6))),
                Line2D([], [], color=GRAY, lw=1.6, ls=(0, (3, 2)))]
-    names = [f"Actual ({100 * acc[r]['12b']:.1f}%)", f"Fit with 1.4B proxy ({f2[-1]:.1f}%)",
+    names = [f"Observed ({100 * acc[r]['12b']:.1f}%)", f"Fit with 1.4B proxy ({f2[-1]:.1f}%)",
              f"Fit, proxies up to 1B ({f1[-1]:.1f}%)"]
     legend = ax.legend(handles, names, loc="upper left", bbox_to_anchor=(1.03, 1.0), frameon=False, fontsize=6.4,
                        handlelength=2.3, handletextpad=0.6, labelspacing=0.6, borderaxespad=0.0)

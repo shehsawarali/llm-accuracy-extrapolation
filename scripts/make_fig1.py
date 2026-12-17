@@ -59,8 +59,8 @@ handles = [Line2D([], [], color=ACTUAL, lw=2, marker="o", ms=3.5, mec="white", m
            Line2D([], [], color=GRAY, lw=1.6, ls=DOTTED),
            Line2D([], [], color=GRAY, lw=1.6, ls=DASHED),
            Line2D([], [], ls="none")]
-names = [f"Actual ({100 * acc['12b']:.1f}%)", f"Size fit ({size_fit[-1]:.1f}%)",
-         f"Base-loss fit ({loss_fit[-1]:.1f}%)", "Agent forecasts for 12B:"]
+names = [f"Observed ({100 * acc['12b']:.1f}%)", f"Model-size fit ({size_fit[-1]:.1f}%)",
+         f"Base-loss baseline ({loss_fit[-1]:.1f}%)", "Agent forecasts for 12B:"]
 for name, value, marker, approx in AGENTS:
     handles.append(Line2D([], [], marker=marker, ms=4.2, color=INK, mec="white", mew=0.7, ls="none"))
     names.append(f"{name} (about {value:.0f}%)" if approx else f"{name} ({value:.1f}%)")
