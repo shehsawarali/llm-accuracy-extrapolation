@@ -39,7 +39,7 @@ Po-Hsiang Wang\\
 \maketitle
 % ABSTRACT
 \begin{abstract}
-Post-training large language models is costly, so we study whether post-training accuracy at a given scale can be forecast from fine-tuning runs on smaller models. We fine-tune seven Pythia models (160M--12B parameters) on 6,000 MetaMath-Shepherd examples with full fine-tuning and LoRA, and evaluate them on GSM8K. Accuracy stays at 1--3\% up to 1B parameters and then jumps, reaching 18.5\% (full fine-tuning) and 14.6\% (LoRA) at 12B. We ask whether this emergent behavior can be predicted from the models below it. From the three smallest models we forecast the four largest with a fit on model size, a fit on pretrained loss adapted from the Llama 3 forecasting method, and four LLM agents that can query the pretrained targets but cannot fine-tune them, scoring forecasts by size-weighted absolute error in log-odds. No forecaster predicts the jump. Both fits under-predict all eight targets. Two of the four agents beat both fits (errors 0.48 and 0.82, against 1.57 and 1.19), yet the best still forecasts 12.2\% for the fully fine-tuned 12B model, against an observed 18.5\%. With one proxy past the jump, the loss-based fit's error on the same targets falls by 71\%. Given the 410M, 1.4B and 2.8B models, that fit forecasts 13.5\% for the fully fine-tuned 6.9B model, against an observed 15.2\%, while three agents follow the size trend and over-predict by 8--11 points. A Claude Opus 5.5 agent forecasts 15.3\%, but it held the target's pretrained weights and ran nine of 47 fine-tuning steps on them; from proxies below the jump the same agent, in a separate trial, forecasts 5.8\%. Proxies below an abrupt rise in accuracy lead every forecaster to underestimate larger models. With a proxy beyond it, the forecasters that measured the target's loss were accurate for that model, but the size fit did better under LoRA, so neither signal is reliably best.
+Post-training large language models is costly, so we study whether post-training accuracy at a given scale can be forecast from fine-tuning runs on smaller models. We fine-tune seven Pythia models (160M--12B parameters) on 6,000 MetaMath-Shepherd examples with full fine-tuning and LoRA, and evaluate them on GSM8K. Accuracy stays at 1--3\% up to 1B parameters and then jumps, reaching 18.5\% (full fine-tuning) and 14.6\% (LoRA) at 12B. We ask whether this emergent behavior can be predicted from the models below it. From the three smallest models we forecast the four largest with a fit on model size, a fit on pretrained loss adapted from the Llama 3 forecasting method, and four LLM agents that can query the pretrained targets but cannot fine-tune them, scoring forecasts by size-weighted absolute error in log-odds. No forecaster predicts the jump. Both fits under-predict all eight targets. Two of the four agents beat both fits (errors 0.48 and 0.82, against 1.57 and 1.19), yet the best still forecasts 12.2\% for the fully fine-tuned 12B model, against an observed 18.5\%. With one proxy past the jump, the loss-based fit's error on the same targets falls by 71\%. Given the 410M, 1.4B and 2.8B models, that fit forecasts 13.5\% for the fully fine-tuned 6.9B model, against an observed 15.2\%, while three agents follow the size trend and over-predict by 8--11 points. A Claude Opus 5.5 agent forecasts 15.3\%, but it held the target's pretrained weights and ran nine of 47 fine-tuning steps on them; from proxies below the jump the same agent, in a separate trial, forecasts 5.8\%. Proxies below an abrupt rise in accuracy lead every forecaster to underestimate larger models. With a proxy beyond it, the two forecasters that measured the target's loss came closest for the fully fine-tuned 6.9B model. Across the LoRA targets, however, the size fit beat the loss-based fit, so neither signal is reliably best.
 
 \end{abstract}
 
@@ -599,9 +599,9 @@ to the base-loss baseline. Claude Opus 5.5 also
 improves upon both line fits, with an error of 0.82.
 However, GPT-5.6-Terra and Claude Sonnet 5 do not
 outperform the simpler model-size fit, and Terra's gain
-over the baseline (0.07) is smaller than the 0.2--0.3
-log-odds by which sampling noise in the proxy runs moves
-the baseline itself.
+over the baseline is small. It comes from a single run,
+and we have no measure of an agent's run-to-run
+variation.
 
 Despite these improvements, no agent anticipated the 
 size of the jump: all four under-predict the fully 
@@ -657,14 +657,14 @@ contains a model past the jump.
         \textbf{After} &
         \textbf{Reduction} \\
         \midrule
-        Base-loss & Full FT & 1.30 & 0.27 & 79\% \\
-        Base-loss & LoRA    & 1.97 & 0.66 & 66\% \\
-        Base-loss & Overall & 1.63 & \textbf{0.47}
-                & \textbf{71\%} \\
+        Base-loss & Full FT & 1.300 & 0.270 & 79.2\% \\
+        Base-loss & LoRA    & 1.965 & 0.663 & 66.3\% \\
+        Base-loss & Overall & 1.632 & \textbf{0.466}
+                & \textbf{71.4\%} \\
         \midrule
-        Size fit  & Full FT & 0.49 & 0.35 & 27\% \\
-        Size fit  & LoRA    & 1.97 & 0.26 & 87\% \\
-        Size fit  & Overall & 1.23 & 0.31 & 75\% \\
+        Size fit  & Full FT & 0.487 & 0.353 & 27.5\% \\
+        Size fit  & LoRA    & 1.966 & 0.262 & 86.7\% \\
+        Size fit  & Overall & 1.227 & 0.308 & 74.9\% \\
         \bottomrule
     \end{tabular}
     \caption{Forecast error $E$ on the same targets 
@@ -757,11 +757,12 @@ the jump every agent under-predicted; past it, these
 three over-predict. The base-loss baseline, fitted on 
 the same three proxies, forecasts 13.5\%: closer than 
 these three agents, with forward passes only. On the per-question score of 
-Eq.~\eqref{eq:brier}, all four beat the baseline's 0.260. 
+Eq.~\eqref{eq:brier}, all four beat the size-fit 
+baseline's 0.260. 
 Opus 5.5 scores 0.103, below the 0.129 of a constant 
 forecast at the observed accuracy, so it also ranked 
-questions well. An accurate forecast past the jump 
-therefore rests on Opus 5.5 alone. Experiment~III also differs from Experiment~I in more than the proxies. The agent had eight hours rather than two (Opus 5.5 used about seven) and different files, and it held the target's pretrained weights. It 
+questions well. Among the agents, an accurate forecast 
+past the jump therefore rests on Opus 5.5 alone. Experiment~III also differs from Experiment~I in more than the proxies. The agent had eight hours rather than two (Opus 5.5 used about seven) and different files, and it held the target's pretrained weights. It 
 measured their loss on the first training batches, and it 
 ran the first nine optimizer steps of the target's 
 47-step fine-tuning recipe on CPU. Its forecast averages 
@@ -845,8 +846,8 @@ an observed 15.2\%, compared with 5.8\% from proxies below
 the jump. The other three agents over-predict it by 8--11 
 points, so a proxy past the jump was needed for an 
 accurate forecast here but was not enough. For this model, the 
-accurate forecasters were the ones that measured the 
-target's loss: the Opus 5.5 agent and the base-loss 
+two forecasters that measured the target's loss came 
+closest: the Opus 5.5 agent (15.3\%) and the base-loss 
 baseline (13.5\%). That does not make loss the better 
 signal in general. With the 1.4B proxy, the size fit beats 
 the base-loss baseline under LoRA and overall. When every proxy is still near the accuracy 
