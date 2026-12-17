@@ -56,7 +56,7 @@ for ax, r in zip(axes, ["full", "lora"]):
     for sp in ["left", "bottom"]: ax.spines[sp].set_color("#bdbdbd")
     ax.tick_params(colors=INK2, length=2.5)
     ax.text(1.2e9, 20.3, "jump", ha="center", va="top", fontsize=6.5, color=INK2)
-axes[1].set_xticks([P[s] for s in sizes]); axes[1].set_xticklabels([s.upper() for s in sizes], rotation=45, ha="right", rotation_mode="anchor")
+axes[1].set_xticks([P[s] for s in sizes]); axes[1].set_xticklabels([s.upper() for s in sizes], rotation=90, fontsize=6.8)
 axes[1].minorticks_off(); axes[0].minorticks_off()
 axes[1].set_xlabel("Model size (parameters, log scale)", color=INK2)
 fig.subplots_adjust(left=0.13, right=0.62, top=0.95, bottom=0.14, hspace=0.28)
