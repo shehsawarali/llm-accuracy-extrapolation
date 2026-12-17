@@ -25,7 +25,7 @@ for f in font_manager.findSystemFonts():
 plt.rcParams.update({"font.family": "TeX Gyre Termes", "font.size": 7.5, "axes.linewidth": 0.6,
                      "xtick.major.width": 0.6, "ytick.major.width": 0.6, "pdf.fonttype": 3})
 INK, INK2, GRID, GRAY = "#191919", "#666666", "#e6e6e6", "#8c8c8c"
-COLOR = {"full": "#333333", "lora": "#257de0"}
+COLOR = {"full": "#333333", "lora": "#333333"}
 NAME = {"full": "Full fine-tuning", "lora": "LoRA"}
 
 fig, axes = plt.subplots(2, 1, figsize=(3.3, 3.5), sharex=True)
