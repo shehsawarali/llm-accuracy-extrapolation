@@ -18,8 +18,8 @@
 \definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
 \usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
 
-\def\confName{COMPSCI68@UMass}
-\def\confYear{2024}
+\def\confName{COMPSCI 682 @ UMass}
+\def\confYear{2026}
 
 %%%%%%%%% TITLE - PLEASE UPDATE
 \title{Predicting Post-Training Performance Across Model Scales}
@@ -39,7 +39,7 @@ Po-Hsiang Wang\\
 \maketitle
 % ABSTRACT
 \begin{abstract}
-Post-training large language models is computationally costly, which motivates methods for predicting post-training accuracy at a given scale without fine-tuning at that scale. We study whether such accuracy can be forecast from fine-tuning experiments on smaller models. We fine-tune seven Pythia models (160M--12B parameters) on 6,000 MetaMath-Shepherd examples using both full fine-tuning and LoRA, and evaluate them on GSM8K. Under both recipes, accuracy remains between 1\% and 3\% up to 1B parameters and then rises sharply, reaching 18.5\% (full fine-tuning) and 14.6\% (LoRA) at 12B. Using the three smallest models as proxies, we forecast the accuracy of the four largest, which is withheld from all forecasting methods. We compare extrapolation of log-odds accuracy against log parameter count, an extrapolation against pretrained loss on the fine-tuning data adapted from the Llama 3 forecasting method, and four LLM agents that can query the pretrained target models for token log-probabilities but cannot fine-tune them. Forecasts are scored by absolute error in log-odds, averaged over targets with weights proportional to each target's log size ratio to the largest proxy. Both extrapolations under-predict all eight target configurations. The agents reduce the loss-based error by 5--69\%, but all four still under-predict the 6.9B and 12B models; the best agent forecasts 12.2\% for the fully fine-tuned 12B model, against an observed 18.5\%. Proxies beyond the transition change this picture. Replacing the 160M proxy with the 1.4B model reduces the loss-based error on the three remaining targets by 71\%, with both proxy sets evaluated on those targets. Given the 410M, 1.4B and 2.8B models as proxies, a Claude Opus 5.5 agent forecasts 15.3\% for the fully fine-tuned 6.9B model, against an observed 15.2\%, whereas the same agent forecasts 5.8\% from proxies below the transition. These results indicate that extrapolation from proxies below an abrupt accuracy transition systematically underestimates larger models, and that forecasts, particularly from agents, improve sharply once a proxy lies beyond the transition.
+Post-training large language models is costly, so we study whether post-training accuracy at a given scale can be forecast from fine-tuning runs on smaller models. We fine-tune seven Pythia models (160M--12B parameters) on 6,000 MetaMath-Shepherd examples with full fine-tuning and LoRA, and evaluate them on GSM8K. Accuracy stays at 1--3\% up to 1B parameters and then jumps, reaching 18.5\% (full fine-tuning) and 14.6\% (LoRA) at 12B. We ask whether this emergent behavior can be predicted from the models below it. From the three smallest models we forecast the four largest with three kinds of forecaster: a fit on model size, a fit on pretrained loss adapted from the Llama 3 forecasting method, and four LLM agents that can query the pretrained targets but cannot fine-tune them. Forecasts are scored by absolute error in log-odds, weighted toward the larger targets. No forecaster predicts the jump. Both fits under-predict all eight targets. The agents cut the loss-based fit's error by 5--69\% yet all still under-predict the largest model: the best forecasts 12.2\% for the fully fine-tuned 12B model, against an observed 18.5\%. A proxy past the jump changes this picture. Replacing the 160M proxy with the 1.4B model cuts that fit's error on the same targets by 71\%. Given the 410M, 1.4B and 2.8B models, the loss-based fit forecasts 13.5\% for the fully fine-tuned 6.9B model, against an observed 15.2\%, while three agents follow the size trend and over-predict by 8--11 points. A Claude Opus 5.5 agent forecasts 15.3\%, but it held the target's pretrained weights and ran the first nine of 47 fine-tuning steps on them; from proxies below the jump the same agent forecasts 5.8\%. Proxies below an abrupt rise in accuracy lead every forecaster to underestimate larger models; with a proxy beyond it, measuring the target's loss is what forecasts well.
 
 \end{abstract}
 
@@ -55,11 +55,11 @@ A central difficulty is that downstream task accuracy may not scale smoothly wit
 
 In this work, we ask whether the post-training accuracy of large language models can be reliably predicted from experiments on smaller models, through three questions. \textbf{RQ1:} Can an established loss-based forecasting method predict a sharp rise in accuracy that none of the proxies show? \textbf{RQ2:} Do LLM agents forecast better? \textbf{RQ3:} Does a proxy past the rise make forecasting reliable?
 
-To answer this question, we conduct a systematic cross-scale study using the Pythia model family \citep{biderman2023pythiasuiteanalyzinglarge}, which provides models with different parameter counts trained under a controlled pretraining framework. We fine-tune seven Pythia models, ranging from 160 million to 12 billion parameters, on 6,000 mathematical reasoning examples from MetaMath-Shepherd. We investigate both full-parameter fine-tuning and Low-Rank Adaptation (LoRA) \citep{hu2021loralowrankadaptationlarge}, and evaluate their downstream mathematical reasoning performance using the GSM8K benchmark \citep{cobbe2021trainingverifierssolvemath}.
+To answer these questions, we conduct a systematic cross-scale study using the Pythia model family \citep{biderman2023pythiasuiteanalyzinglarge}, which provides models with different parameter counts trained under a controlled pretraining framework. We fine-tune seven Pythia models, ranging from 160 million to 12 billion parameters, on 6,000 mathematical reasoning examples from MetaMath-Shepherd. We investigate both full-parameter fine-tuning and Low-Rank Adaptation (LoRA) \citep{hu2021loralowrankadaptationlarge}, and evaluate their downstream mathematical reasoning performance using the GSM8K benchmark \citep{cobbe2021trainingverifierssolvemath}.
 
-We formulate post-training performance prediction as an extrapolation problem in which the observed accuracy of smaller models is used to estimate the accuracy of larger, held-out models. We compare three kinds of forecaster: a base-loss baseline adapted from the two-step forecasting method of the Llama 3 report \citep{grattafiori2024llama3herdmodels}, a fit on model size, and four LLM agents that may analyze the proxy runs freely but can never train the larger models.
+We formulate post-training performance prediction as an extrapolation problem in which the observed accuracy of smaller models is used to estimate the accuracy of larger, held-out models. We compare three kinds of forecaster: a base-loss baseline adapted from the two-step forecasting method of the Llama 3 report \citep{grattafiori2024llama3herdmodels}, a fit on model size, and four LLM agents that may analyze the proxy runs freely. In our main experiments no forecaster can train a target model; in one further experiment the agent holds the target's pretrained weights and can run training steps on them.
 
-Our contributions are threefold. First, we adapt the Llama 3 loss-to-accuracy method to post-training and show that, when every proxy sits below the jump in accuracy between 1B and 1.4B parameters, it under-predicts every larger model. Second, we show that LLM agents beat this baseline, by up to 69\%, but still under-predict the larger models: they find the trend but not the size of the jump. Third, we show that a proxy past the jump changes the picture: on the same targets, adding the 1.4B model as a proxy reduces the baseline's error by 71\%, and a Claude Opus 5.5 agent given proxies past the jump forecasts the 6.9B model's accuracy at 15.3\%, against an observed 15.2\%, compared with 5.8\% from proxies below it.
+Our contributions are threefold. First, we adapt the Llama 3 loss-to-accuracy method to post-training and show that, when every proxy sits below the jump in accuracy between 1B and 1.4B parameters, it under-predicts every larger model. Second, we show that LLM agents beat this baseline, by up to 69\%, but all still under-predict the largest model: they find the trend but not the size of the jump. Third, we show that a proxy past the jump changes the picture: on the same targets, adding the 1.4B model as a proxy reduces the baseline's error by 71\%, and a Claude Opus 5.5 agent given proxies past the jump, in a less restricted setting, forecasts the 6.9B model's accuracy at 15.3\%, against an observed 15.2\%, compared with 5.8\% from proxies below it; the other three agents over-predict it by 8--11 points.
 
 
 %RELATED WORK
@@ -276,9 +276,12 @@ needs no measurement of the target models.
 \paragraph{Base-Loss Baseline.}
 Our primary baseline adapts the two-step forecasting 
 method of the Llama 3 report 
-\citep{grattafiori2024llama3herdmodels}, which maps a 
-model's negative log-likelihood to downstream accuracy 
-through a sigmoid. In place of the benchmark likelihood 
+\citep{grattafiori2024llama3herdmodels}. That method first 
+relates training compute to a model's negative 
+log-likelihood on a benchmark, then maps the likelihood to 
+accuracy through a sigmoid. We need only the second step, 
+because the loss of a pretrained target can be measured 
+directly. In place of the benchmark likelihood 
 we use the \emph{base loss} $\ell(N)$: the mean per-token 
 loss of the pretrained, not yet fine-tuned model on the 
 reference solutions of the first 256 post-training 
@@ -314,7 +317,14 @@ targets included, and under the post-trained proxies. The
 service cannot train or generate with any model, so no 
 agent can fine-tune a target. The agent submits one 
 accuracy per target and recipe, with the code that 
-produced it.
+produced it. In the four trials of 
+Table~\ref{tab:forecast_comparison}, each agent is given the base-loss baseline and 
+the size fit as runnable code, together with their scores 
+on a backtest that forecasts the 1B model from the 160M 
+and 410M models, and is asked to forecast more accurately 
+than the baseline. Target accuracies stay hidden 
+throughout: a separate evaluator compares the submitted 
+numbers with them and runs no submitted code.
 
 \subsection{Forecast Error}
 
@@ -347,23 +357,20 @@ With the 1B model as the largest proxy, the weights of the
 1.4B, 2.8B, 6.9B and 12B targets are 0.06, 0.18, 0.33 and 
 0.43. Lower $E$ is better, and an exact forecast scores 0.
 
-\subsection{Forecasting Emergent Behavior}
+\subsection{Experiments}
 \label{sec:emergent_behavior}
 
-A central objective of our study is to investigate 
-whether forecasting methods can anticipate emergent 
-task-specific capabilities at larger model scales. 
-When smaller models exhibit limited task-specific 
-capabilities, their performance trends may provide 
-insufficient information about the behavior of larger 
-models. To investigate this challenge, we use three
-settings that differ in whether the forecaster sees a
-proxy that has already passed the sharp rise in accuracy
-between 1B and 1.4B parameters, which we call
-\emph{the jump}.
+Our central question is whether a forecaster can anticipate
+a capability that only larger models show. In our runs,
+accuracy rises sharply between 1B and 1.4B parameters; we
+call this rise \emph{the jump}. It is emergent behavior in
+the sense of \citet{wei2022emergentabilitieslargelanguage}:
+nearly absent in the smaller models and present in the
+larger ones. We use three settings that differ in whether
+the forecaster sees a proxy that has already passed the
+jump.
 
-\paragraph{Experiment I: Forecasting Without Observing 
-Emergent Behavior.}
+\paragraph{Experiment I: Proxies Below the Jump.}
 
 In the first setting, we provide the forecasters with 
 experimental results from the 160M, 410M, and 1B 
@@ -384,8 +391,7 @@ All three kinds of forecaster are run in this setting,
 which tests whether a forecaster can anticipate the jump
 without seeing it in any proxy.
 
-\paragraph{Experiment II: Forecasting After Observing 
-Emergent Behavior.}
+\paragraph{Experiment II: A Proxy Past the Jump.}
 
 In the second setting, we replace the 160M proxy 
 with the 1.4B model, which has already passed the jump 
@@ -409,8 +415,7 @@ In a third setting, agents receive the full fine-tuning
 runs of the 410M, 1.4B and 2.8B models, two of them past 
 the jump, and forecast the fully fine-tuned 6.9B model. 
 Each agent had eight CPU-only hours, the proxy checkpoints, 
-training logs and per-question outputs, and the 6.9B base 
-model. It submitted, for each GSM8K question, a 
+training logs and per-question outputs, and the 6.9B base model, which it could load and train on CPU. It submitted, for each GSM8K question, a 
 probability $p_i$ that the 6.9B model answers it 
 correctly, scored as
 \begin{equation}
@@ -423,11 +428,43 @@ $\bar{p}$ and $\bar{y}$ are the forecast and actual
 accuracy; $\bar{p}$ is thus the agent's accuracy forecast, 
 directly comparable to the forecasts of Experiment~I. The 
 baseline is a log-odds fit on model size with 
-per-question adjustments. As a reference point, not an 
-upper bound, we also fit a per-question model directly 
-on the hidden 6.9B labels. Because the score, 
+per-question adjustments. As a reference point, a constant forecast at the observed accuracy scores $\bar{y}(1-\bar{y}) = 0.129$. Because the score, 
 target and time budget differ from Experiments~I and~II, 
-Experiment~III results are not on the same scale.
+Experiment~III results are not on the same scale. 
+Table~\ref{tab:settings} sets the two agent settings side 
+by side.
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{@{}p{0.2\linewidth}p{0.39\linewidth}p{0.36\linewidth}@{}}
+        \toprule
+        & \textbf{Experiment I} & \textbf{Experiment III} \\
+        \midrule
+        Proxies & 160M, 410M, 1B; both recipes
+            & 410M, 1.4B, 2.8B; full fine-tuning \\
+        Accuracy & 1--3\%, all below the jump
+            & 2.4\%, 7.7\%, 13.0\%; two past it \\
+        Targets & 1.4B to 12B, both recipes (8)
+            & 6.9B, full fine-tuning (1) \\
+        Target access & Loss on any text, forward passes only
+            & Pretrained weights \\
+        Train target & No & Yes, on CPU \\
+        Budget & 2 hours, 12 CPUs & 8 hours, 12 CPUs \\
+        Submits & One accuracy per target
+            & One probability per question \\
+        Score & Error $E$, Eq.~\eqref{eq:weighted_error}
+            & Eq.~\eqref{eq:brier} \\
+        Backtest & 1B from 160M, 410M
+            & 2.8B from 410M, 1.4B \\
+        \bottomrule
+    \end{tabular}
+    \caption{The two agent settings. In both, target
+    accuracies are hidden, the agent has no network access,
+    and each agent is run once.}
+    \label{tab:settings}
+\end{table}
 
 \section{Results and Analysis}
 \label{sec:results}
@@ -443,19 +480,17 @@ Experiment~III results are not on the same scale.
     \label{fig:accuracy_forecast}
 \end{figure*}
 
-We evaluate the effectiveness of cross-scale post-training
-accuracy forecasting under different proxy model
-configurations and forecasting approaches. Our analysis
-focuses on whether forecasters can anticipate emergent
-task-specific capabilities and whether observing the
-onset of such capabilities improves forecasting accuracy.
+We evaluate cross-scale forecasting of post-training
+accuracy under different proxy sets and forecasters. The
+analysis asks whether forecasters can anticipate the jump
+and whether a proxy past it improves their forecasts.
 Except in Experiment~III, all forecasts are scored with
 the weighted log-odds error $E$ of
 Eq.~\eqref{eq:weighted_error}, where lower is better.
 
 \medskip
-\noindent\textbf{RQ1: Can small-scale experiments predict
-emergent behavior in larger models?}
+\noindent\textbf{RQ1: Can an established loss-based method
+predict a rise that no proxy shows?}
 
 Table~\ref{tab:model_accuracy} presents the post-training
 GSM8K accuracy of the seven Pythia models under
@@ -510,23 +545,19 @@ model scales, despite the actual accuracy reaching
 14.63\%. All eight base-loss predictions underestimate
 their corresponding target accuracies.
 
-These results indicate that performance trends observed
-exclusively in the low-accuracy regime provide
-insufficient information about subsequent improvements
-at larger scales. Furthermore, the discrepancy between
-predicted and actual accuracy increases with model
-size, suggesting that the forecasting failure is
-systematic rather than an isolated prediction error.
-Validation below the jump does not reveal the failure:
-forecasting the 1B model from the 160M and 410M models,
-the base-loss baseline scores 0.16 against 0.56 for the
-size fit, yet on the larger targets the ranking reverses
-(1.57 against 1.19).
+These results indicate that trends observed only in the
+low-accuracy regime carry little information about later
+improvements. The gap between predicted and actual
+accuracy grows with model size, so the failure is
+systematic rather than an isolated error. The size fit of
+Eq.~\eqref{eq:size} also under-predicts all eight targets.
+It comes closer under full fine-tuning, where it forecasts
+13.4\% for the 12B model, and is no better under LoRA
+(1.9\%).
 
 
 \medskip
-\noindent\textbf{RQ2: Can LLM-based forecasting agents
-outperform conventional extrapolation methods?}
+\noindent\textbf{RQ2: Do LLM agents forecast better?}
 
 To investigate whether more sophisticated forecasting
 approaches can overcome the limitations of conventional
@@ -571,18 +602,27 @@ and Claude Sonnet 5 do not outperform the simpler
 model-size extrapolation method.
 
 Despite these improvements, no agent anticipated the 
-size of the jump: all four under-predict the 6.9B and 
-12B models. GPT-6-Astra forecasts 12.2\% for the 
-fully fine-tuned 12B model, whose actual accuracy is 
-18.5\%, and Claude Opus 5.5 forecasts 8.7\% and 6.1\% 
-for the 12B model under full fine-tuning and LoRA, 
-against 18.5\% and 14.6\%. In a second, separately logged 
-Opus 5.5 trial (error 0.975), the agent split accuracy 
+size of the jump: all four under-predict the fully 
+fine-tuned 12B model, whose actual accuracy is 18.5\%. 
+GPT-6-Astra forecasts 12.2\%, Claude Opus 5.5 8.7\%, 
+Claude Sonnet 5 5.3\% and GPT-5.6-Terra about 5\%. Under 
+LoRA, Opus 5.5 forecasts 6.1\% for the 12B model, against 
+14.6\%. For these four trials we hold only the forecasts 
+quoted in their trial reports. A second, separately logged 
+Opus 5.5 trial, for which we hold all eight forecasts, ran 
+on an earlier build of the same setting: its supplied 
+baseline still counted the two formatting tokens in base 
+loss, and the size fit was not supplied. In that trial 
+(error 0.975), the agent split accuracy 
 into a floor of lucky correct answers, a rate of finished 
 solutions and a solve rate, and extrapolated each part; 
 it still under-predicted all eight targets.
 
-The agents find the trend but not its level. A flat 
+The agents find the trend but not its level. In the logged 
+Opus 5.5 trial, multiplying the odds of all eight forecasts 
+by a single factor of 2.8, fitted on the withheld 
+accuracies, lowers the error from 0.975 to 0.12. Such a factor 
+cannot be known without the answers. Consistent with this, a flat 
 forecast of 10\% for every target scores 0.44, better 
 than every agent, while a flat forecast at the proxies' 
 level of about 3\% scores 1.61. Choosing 10\% requires 
@@ -593,8 +633,8 @@ missing evidence.
 
 
 \medskip
-\noindent\textbf{RQ3: Does observing emergent behavior
-in proxy models improve forecasting accuracy?}
+\noindent\textbf{RQ3: Does a proxy past the rise make
+forecasting reliable?}
 
 We first compare the two proxy sets of Experiments~I 
 and~II on the same targets, 2.8B, 6.9B and 12B, with the 
@@ -619,6 +659,8 @@ contains a model past the jump.
         Base-loss & Overall & 1.632 & \textbf{0.466}
                 & \textbf{71.4\%} \\
         \midrule
+        Size fit  & Full FT & 0.487 & 0.353 & 27.5\% \\
+        Size fit  & LoRA    & 1.966 & 0.262 & 86.7\% \\
         Size fit  & Overall & 1.227 & 0.308 & 74.9\% \\
         \bottomrule
     \end{tabular}
@@ -644,59 +686,135 @@ Figure~\ref{fig:before_after}, adding the 1.4B proxy
 reduces the base-loss baseline's error by 79\% under full
 fine-tuning and 66\% under LoRA, and by 71\% overall.
 For the full fine-tuning 12B model, the forecast rises
-from 5.3\% to 14.6\%, against an actual 18.5\%. The size
-fit improves by a similar amount.
+from 5.3\% to 14.6\%, against an actual 18.5\%.
+
+The size fit scores lower than the base-loss baseline in
+both settings: 1.19 against 1.57 in Experiment~I
+(Table~\ref{tab:forecast_comparison}), and 0.31 against
+0.47 here. We keep base loss as the primary baseline
+because it is the established method and was fixed as the
+reference before the agent trials. The size fit's
+advantage is also uneven. With the 1.4B proxy the
+base-loss baseline under-predicts all six targets, whereas
+the size fit over-predicts the fully fine-tuned 6.9B and
+12B models (26.2\% against 18.5\% at 12B) and
+under-predicts the rest (Appendix~\ref{app:targets}).
+
 On the same targets and weights, the logged Opus 5.5 
-trial from Experiment~I, made without such a proxy, scores 
-1.01, so the simple baseline with one proxy past the jump 
-outperforms that agent without one. Scoring both 
-proxy sets on the same targets removes the change in 
-targets and weights, but the second set also extrapolates 
-over a shorter distance, so not all of the gain can be 
-attributed to seeing the jump.
+trial from Experiment~I, the only agent trial for which we hold all eight forecasts, scores 1.01 without 
+such a proxy. The simple baseline with one proxy past 
+the jump therefore outperforms that agent without one. 
+Scoring both proxy sets on the same targets removes the 
+change in targets and weights, but the second set also 
+extrapolates over a shorter distance, so not all of the 
+gain can be attributed to seeing the jump.
 
 \begin{table}[t]
     \centering
     \small
-    \begin{tabular}{lr}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrr}
         \toprule
-        \textbf{Method} & \textbf{Score} $\downarrow$ \\
+        \textbf{Method} & \textbf{Forecast (\%)}
+            & \textbf{Score} $\downarrow$ \\
         \midrule
-        Baseline (size fit, per-question terms) & 0.260 \\
-        GPT-5.6-Terra & 0.252 \\
-        Claude Sonnet 5 & 0.205 \\
-        GPT-6-Astra & 0.172 \\
-        Claude Opus 5.5 & \textbf{0.103} \\
+        Size-fit baseline & 26.6 & 0.260 \\
+        Base-loss baseline & 13.5 & -- \\
+        GPT-5.6-Terra & 26.2 & 0.252 \\
+        Claude Sonnet 5 & 24.4 & 0.205 \\
+        GPT-6-Astra & 22.9 & 0.172 \\
+        Claude Opus 5.5 & \textbf{15.3} & \textbf{0.103} \\
         \midrule
-        Reference fit on hidden labels & $\approx$0.099 \\
+        Constant at the observed accuracy & 15.2 & 0.129 \\
         \bottomrule
     \end{tabular}
-    \caption{Experiment~III: forecasting the 6.9B model 
-    from the 410M, 1.4B and 2.8B models, scored with 
-    Eq.~\eqref{eq:brier}. Each agent was run once.}
+    \caption{Experiment~III: forecasts of the fully fine-tuned 
+    6.9B model's accuracy (observed: 15.16\%) from the 410M, 
+    1.4B and 2.8B models, and their scores under 
+    Eq.~\eqref{eq:brier}. The size-fit baseline also has per-question 
+    terms; the base-loss baseline of Eq.~\eqref{eq:loss} gives 
+    no per-question probabilities, so it has no score. Each 
+    agent was run once.}
     \label{tab:agents_past_jump}
 \end{table}
 
-Given proxies past the jump, an agent forecasts the 
-6.9B model accurately. Claude Opus 5.5 forecasts 15.3\% 
-for the fully fine-tuned 6.9B model, against an observed 
-15.16\%. From proxies below the jump, the logged Opus 5.5 
-trial of Experiment~I forecasts 5.8\% for the same model. 
-On the per-question score of Eq.~\eqref{eq:brier}, Opus 5.5 
-scores 0.103 (Table~\ref{tab:agents_past_jump}), close to 
-the 0.099 of a per-question model fit on the hidden labels 
-themselves; the other three agents score between 0.172 and 
-0.252, against 0.260 for the baseline. Experiment~III 
-differs from Experiment~I in time budget (eight hours 
-rather than two; Opus 5.5 used about seven) and in the 
-files given to the agent, and each side is a single 
-trial, so we treat the comparison as strong but not 
-controlled evidence.
+Given proxies past the jump, Claude Opus 5.5 forecasts 
+the 6.9B model accurately: 15.3\% for the fully fine-tuned 
+model, against an observed 15.16\%. From proxies below 
+the jump, the logged Opus 5.5 trial of Experiment~I 
+forecasts 5.8\% for the same model. 
+
+The other three agents do not share this accuracy 
+(Table~\ref{tab:agents_past_jump}). They forecast 22.9\% 
+(GPT-6-Astra), 24.4\% (Claude Sonnet 5) and 26.2\% 
+(GPT-5.6-Terra), over-predicting by 8 to 11 points and 
+staying close to the size-fit baseline's 26.6\%. Below 
+the jump every agent under-predicted; past it, these 
+three over-predict. The base-loss baseline, fitted on 
+the same three proxies, forecasts 13.5\%: closer than 
+these three agents, with forward passes only. On the per-question score of 
+Eq.~\eqref{eq:brier}, all four beat the baseline's 0.260. 
+Opus 5.5 scores 0.103, below the 0.129 of a constant 
+forecast at the observed accuracy, so it also ranked 
+questions well. An accurate forecast past the jump 
+therefore rests on Opus 5.5 alone. Experiment~III also differs from Experiment~I in more than the proxies. The agent had eight hours rather than two (Opus 5.5 used about seven) and different files, and it held the target's pretrained weights. It 
+measured their loss on the first training batches, and it 
+ran the first nine optimizer steps of the target's 
+47-step fine-tuning recipe on CPU. Its forecast averages 
+the two estimates. The loss measurement alone, which 
+needs only forward passes, gives 15.6\%. Each side is also a single trial, so we treat the comparison as suggestive, not controlled, evidence.
 
 Taken together, predicting how a capability improves 
-once it has appeared is much easier than anticipating 
-its appearance. A proxy past the jump improves both the 
-simple baseline and the agents.
+once it has appeared is easier than anticipating its 
+appearance, but it is not solved. A proxy past the jump 
+improves the simple baseline and lets one agent forecast 
+accurately; the other three move from under-predicting to 
+over-predicting.
+
+
+\section{Discussion}
+
+\paragraph{Why the two fits fail differently.}
+Base loss flattens while accuracy keeps rising. From 2.8B 
+to 12B it falls only from 0.99 to 0.92 nats, while full 
+fine-tuning accuracy rises from 13.0\% to 18.5\%. A line in 
+base loss therefore extrapolates too little. Parameter 
+count keeps growing, so the size fit extrapolates further: 
+from proxies below the jump this is still too little, and 
+with a proxy past it the fit overshoots the fully 
+fine-tuned 12B model.
+
+\paragraph{What the agents tried.}
+The stronger agents looked for evidence of skill outside 
+proxy accuracy. Opus 5.5 found that many correct answers 
+of the smallest models are accidents, generations that run 
+to the token limit and happen to end on the right number, 
+and modeled a luck floor, a finishing rate and a solve rate separately. In the logged trial it also shrank its slope toward a prior it recalled from published GSM8K fine-tuning results, which is knowledge from outside the task. 
+GPT-6-Astra averaged a two-part hurdle model with a second 
+model in log-odds. Claude Sonnet 5 and GPT-5.6-Terra stayed 
+close to the base-loss line. These signals improved the 
+shape of the forecast across sizes and recipes, but none 
+fixed the level of accuracy after the jump.
+
+Past the jump the agents split by the signal they 
+extrapolated. GPT-5.6-Terra kept the size extrapolation 
+unchanged, Claude Sonnet 5 shrank it slightly for 
+curvature, and GPT-6-Astra extrapolated the proxies' 
+training loss; all three overshoot. Opus 5.5 instead 
+measured the pretrained target's loss on the training 
+batches, the same signal the base-loss baseline uses, and 
+averaged it with an estimate from its partial fine-tuning 
+run.
+
+\paragraph{Validation below the jump is misleading.}
+Forecasting the 1B model from the 160M and 410M models, 
+the base-loss baseline scores 0.16 against 0.56 for the 
+size fit, yet on the larger targets the ranking reverses 
+(1.57 against 1.19). This backtest has only two forecasts 
+per method, each from a line through two proxies, so we 
+read it as an illustration: a method chosen by validation 
+inside the low-accuracy regime need not be the better one 
+past it.
 
 
 %Intermediate conclusions
@@ -709,16 +827,21 @@ Pythia sizes and two recipes, GSM8K accuracy stays at
 proxies below this jump, a base-loss baseline adapted from 
 the Llama 3 forecasting method under-predicts every larger 
 model, and four LLM agents reduce its error by up to 69\% 
-but still under-predict the 6.9B and 12B models.
+but all still under-predict the fully fine-tuned 12B model.
 
 A proxy past the jump changes this picture. On the same 
 targets, replacing the 160M proxy with the 1.4B model 
 reduces the baseline's error by 71\%, although part of 
 this gain comes from a shorter extrapolation distance. 
-Given proxies past the jump, a Claude Opus 5.5 agent 
-forecasts the 6.9B model's accuracy at 15.3\%, against an 
-observed 15.2\%, compared with 5.8\% from proxies below 
-the jump. When every proxy is still near the accuracy 
+Given proxies past the jump, and in a less restricted 
+setting, a Claude Opus 5.5 agent forecasts the 6.9B 
+model's accuracy at 15.3\%, against 
+an observed 15.2\%, compared with 5.8\% from proxies below 
+the jump. The other three agents over-predict it by 8--11 
+points, so a proxy past the jump was needed for an 
+accurate forecast here but was not enough. What worked 
+was measuring the target's loss, as the base-loss baseline 
+does (13.5\%). When every proxy is still near the accuracy 
 floor, training a larger proxy until its accuracy rises 
 may therefore be a better use of compute than a more 
 elaborate forecasting method, which future work should 
@@ -732,7 +855,9 @@ any proxy has crossed it.
 
 Every run uses one seed, and sampling noise in the proxy 
 runs alone moves a baseline forecast by about 0.2--0.3 
-log-odds. The 160M and 12B models were trained on eight 
+log-odds. Proxy accuracy near the floor is itself noisy: 
+many correct answers of the smallest models are accidents 
+of runaway generation. The 160M and 12B models were trained on eight 
 GPUs and the others on one; the two paths follow the same 
 loss curve but do not give identical weights (at 410M, 
 the eight-GPU path scored 45 correct answers against 32). 
@@ -740,22 +865,18 @@ The full fine-tuning runs at 1.4B, 2.8B and 6.9B come from
 an earlier version of our training script, so the script 
 changes at the jump. That version reproduces the 410M 
 result exactly, and all LoRA runs, which use one script 
-throughout, show the same jump. Each agent was run once, 
-and two Opus 5.5 trials of Experiment~I scored 0.82 and 
-0.975, so agent results carry substantial run-to-run 
-variance. We study one post-training dataset, one 
+throughout, show the same jump. Each agent was 
+run once. Two Opus 5.5 trials of Experiment~I scored 0.82 
+and 0.975, which suggests substantial run-to-run variance, 
+although the second ran on an earlier build with an older 
+supplied baseline and no size fit. The accurate forecast in Experiment~III is one 
+Opus 5.5 trial; the other three agents over-predicted. We study one post-training dataset, one 
 benchmark and one model family, so we cannot assess how 
 dataset properties affect predictability. Experiment~III 
 differs from Experiments~I and~II in score, target and 
 time budget, and its agent could load the 6.9B base 
-model's weights. % TODO(Mersad): confirm which model the Opus 5.5 run's 14-step CPU fine-tuning replay used; if it was the 6.9B target, state it here.
-
-\section{Contribution}
-Mersad Abbasi: TODO.
-
-Shehsawar Ali: TODO.
-
-Po-Hsiang Wang: Complete the Final Report.
+model's weights and ran the first nine of its 47 
+fine-tuning steps.
 
 {
     \small
@@ -763,5 +884,79 @@ Po-Hsiang Wang: Complete the Final Report.
     \bibliography{main}
 }
 
+
+\clearpage
+\appendix
+
+\section{Per-Target Forecasts}
+\label{app:targets}
+
+Table~\ref{tab:per_target} lists every forecast behind the
+errors of Tables~\ref{tab:forecast_comparison}
+and~\ref{tab:emergence_ablation}. Base loss, in nats per
+token, is 1.885, 1.396 and 1.248 for the 160M, 410M and 1B
+models, and 1.122, 0.992, 0.980 and 0.922 for the 1.4B,
+2.8B, 6.9B and 12B models.
+
+\begin{table}[h]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{llrrrrr}
+        \toprule
+        & & & \multicolumn{2}{c}{Proxies $\leq$1B}
+            & \multicolumn{2}{c}{With 1.4B} \\
+        \cmidrule(lr){4-5}\cmidrule(lr){6-7}
+        \textbf{Recipe} & \textbf{Target} & \textbf{Actual}
+            & Loss & Size & Loss & Size \\
+        \midrule
+        Full FT & 1.4B & 7.66  & 3.83 & 4.14  & --    & --    \\
+                & 2.8B & 12.96 & 4.75 & 6.08  & 11.23 & 9.77  \\
+                & 6.9B & 15.16 & 4.84 & 10.01 & 11.74 & 18.51 \\
+                & 12B  & 18.50 & 5.32 & 13.37 & 14.58 & 26.22 \\
+        \midrule
+        LoRA    & 1.4B & 4.47  & 2.04 & 2.12  & --    & --    \\
+                & 2.8B & 8.19  & 1.97 & 2.05  & 6.08  & 5.49  \\
+                & 6.9B & 11.75 & 1.96 & 1.96  & 6.29  & 9.16  \\
+                & 12B  & 14.63 & 1.93 & 1.90  & 7.46  & 12.34 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Forecast accuracy (\%) of the base-loss baseline
+    (Loss) and the size fit (Size) for every target, from
+    proxies \{160M, 410M, 1B\} and from proxies
+    \{410M, 1B, 1.4B\}.}
+    \label{tab:per_target}
+\end{table}
+
+\section{Agent Trial Details}
+\label{app:agents}
+
+\begin{table}[h]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{llrrr}
+        \toprule
+        \textbf{Agent} & \textbf{Harness} & \textbf{Result}
+            & \textbf{Min.} & \textbf{Cost (\$)} \\
+        \midrule
+        \multicolumn{5}{l}{\emph{Experiment I: error $E$, 120-minute limit}} \\
+        GPT-6-Astra     & Codex       & 0.482 & 62.5  & 18.79 \\
+        Claude Opus 5.5 & Claude Code & 0.820 & 34.6  & 5.19  \\
+        Claude Sonnet 5 & Claude Code & 1.255 & 36.7  & 6.68  \\
+        GPT-5.6-Terra   & Codex       & 1.493 & 12.2  & 0.71  \\
+        \midrule
+        \multicolumn{5}{l}{\emph{Experiment III: score of
+            Eq.~\eqref{eq:brier}, 480-minute limit}} \\
+        Claude Opus 5.5 & Claude Code & 0.103 & 416.2 & 64.96 \\
+        GPT-6-Astra     & Codex       & 0.172 & 126.2 & 35.97 \\
+        Claude Sonnet 5 & Claude Code & 0.205 & 52.8  & 11.63 \\
+        GPT-5.6-Terra   & Codex       & 0.252 & 8.1   & 1.21  \\
+        \bottomrule
+    \end{tabular}
+    \caption{Result, wall-clock time and API cost of each
+    agent trial. Each agent was run once per experiment.}
+    \label{tab:agent_details}
+\end{table}
 
 \end{document}
