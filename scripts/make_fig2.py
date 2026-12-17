@@ -25,7 +25,7 @@ for f in font_manager.findSystemFonts():
 plt.rcParams.update({"font.family": "TeX Gyre Termes", "font.size": 7.5, "axes.linewidth": 0.6,
                      "xtick.major.width": 0.6, "ytick.major.width": 0.6, "pdf.fonttype": 3})
 INK, INK2, GRID, GRAY = "#191919", "#666666", "#e6e6e6", "#8c8c8c"
-COLOR = {"full": "#f47230", "lora": "#257de0"}
+COLOR = {"full": "#333333", "lora": "#257de0"}
 NAME = {"full": "Full fine-tuning", "lora": "LoRA"}
 
 fig, axes = plt.subplots(2, 1, figsize=(3.3, 3.5), sharex=True)
@@ -57,7 +57,6 @@ for ax, r in zip(axes, ["full", "lora"]):
     for sp in ["top", "right"]: ax.spines[sp].set_visible(False)
     for sp in ["left", "bottom"]: ax.spines[sp].set_color("#bdbdbd")
     ax.tick_params(colors=INK2, length=2.5)
-    ax.text(1.2e9, 20.3, "Jump", ha="center", va="top", fontsize=6.5, color=INK2)
 axes[1].set_xticks([P[s] for s in sizes]); axes[1].set_xticklabels([s.upper() for s in sizes], rotation=90, fontsize=6.8)
 axes[1].minorticks_off(); axes[0].minorticks_off()
 axes[1].set_xlabel("Model size (parameters, log scale)", color=INK2)

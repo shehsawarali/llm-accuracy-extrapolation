@@ -36,7 +36,7 @@ for f in font_manager.findSystemFonts():
     if "texgyretermes" in f: font_manager.fontManager.addfont(f)
 plt.rcParams.update({"font.family": "TeX Gyre Termes", "font.size": 7.5, "axes.linewidth": 0.6,
                      "xtick.major.width": 0.6, "ytick.major.width": 0.6, "pdf.fonttype": 3})
-INK, INK2, GRID, GRAY, ORANGE = "#191919", "#666666", "#e6e6e6", "#8c8c8c", "#f47230"
+INK, INK2, GRID, GRAY, ACTUAL = "#191919", "#666666", "#e6e6e6", "#8c8c8c", "#333333"
 DOTTED, DASHED = (0, (1.2, 1.6)), (0, (3, 2))
 
 fig, ax = plt.subplots(figsize=(3.3, 2.45))
@@ -46,7 +46,7 @@ ax.axvspan(x_lo, split, color="#f3f3f3", lw=0, zorder=0)
 ax.text(x_lo * 1.08, 20.7, "Proxies (given)", ha="left", va="top", fontsize=6.5, color=INK2)
 ax.text(split * 1.08, 20.7, "Targets (forecast)", ha="left", va="top", fontsize=6.5, color=INK2)
 
-ax.plot([x[s] for s in sizes], [100 * acc[s] for s in sizes], color=ORANGE, lw=2, marker="o", ms=3.5,
+ax.plot([x[s] for s in sizes], [100 * acc[s] for s in sizes], color=ACTUAL, lw=2, marker="o", ms=3.5,
         mec="white", mew=0.8, zorder=4, solid_capstyle="round")
 start = [x["1b"]], [100 * acc["1b"]]
 ax.plot(start[0] + [x[t] for t in targets], start[1] + size_fit, color=GRAY, lw=1.6, ls=DOTTED, zorder=3)
@@ -55,7 +55,7 @@ for name, value, marker, approx in AGENTS:
     ax.plot([x["12b"]], [value], marker=marker, ms=4.2, color=INK, mec="white", mew=0.7, ls="none", zorder=5)
 
 # Legend: what each line style and each marker is, with its value at 12B.
-handles = [Line2D([], [], color=ORANGE, lw=2, marker="o", ms=3.5, mec="white", mew=0.8),
+handles = [Line2D([], [], color=ACTUAL, lw=2, marker="o", ms=3.5, mec="white", mew=0.8),
            Line2D([], [], color=GRAY, lw=1.6, ls=DOTTED),
            Line2D([], [], color=GRAY, lw=1.6, ls=DASHED),
            Line2D([], [], ls="none")]
