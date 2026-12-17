@@ -469,16 +469,18 @@ by side.
 \section{Results and Analysis}
 \label{sec:results}
 
-\begin{figure*}[t]
+\begin{figure}[t]
     \centering
-    \includegraphics[width=0.95\textwidth]
-    {figure/CS682_fig1.png}
-    \caption{Actual GSM8K accuracy after post-training
-    (solid) and base-loss baseline forecasts from the
-    160M, 410M and 1B proxies (dashed). The baseline
-    under-predicts every larger model.}
+    \includegraphics[width=\linewidth]{figure/CS682_fig1.pdf}
+    \caption{Experiment~I under full fine-tuning. Actual
+    GSM8K accuracy (solid), the base-loss baseline (dashed)
+    and the size fit (dotted), both fitted on the 160M, 410M
+    and 1B proxies, and the four agents' forecasts for the
+    12B model (markers). Every forecast lies below the
+    actual accuracy. GPT-5.6-Terra's forecast is reported
+    only as about 5\%.}
     \label{fig:accuracy_forecast}
-\end{figure*}
+\end{figure}
 
 We evaluate cross-scale forecasting of post-training
 accuracy under different proxy sets and forecasters. The
@@ -541,7 +543,7 @@ base-loss forecasting method predicts a GSM8K accuracy
 of 5.32\% for the 12B model, whereas its actual accuracy
 is 18.50\%. Similarly, for LoRA, the predicted accuracy
 remains approximately constant at 2\% across target
-model scales, despite the actual accuracy reaching
+model scales (Figure~\ref{fig:before_after}), despite the actual accuracy reaching
 14.63\%. All eight base-loss predictions underestimate
 their corresponding target accuracies.
 
@@ -603,7 +605,8 @@ model-size extrapolation method.
 
 Despite these improvements, no agent anticipated the 
 size of the jump: all four under-predict the fully 
-fine-tuned 12B model, whose actual accuracy is 18.5\%. 
+fine-tuned 12B model, whose actual accuracy is 18.5\% 
+(Figure~\ref{fig:accuracy_forecast}). 
 GPT-6-Astra forecasts 12.2\%, Claude Opus 5.5 8.7\%, 
 Claude Sonnet 5 5.3\% and GPT-5.6-Terra about 5\%. Under 
 LoRA, Opus 5.5 forecasts 6.1\% for the 12B model, against 
